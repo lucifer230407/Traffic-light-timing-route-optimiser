@@ -31,7 +31,7 @@ test('health endpoint and frontend are available without exposing protected sett
     assert.equal(mapScript.status, 200);
     assert.match(await mapScript.text(), /https:\/\/\{s\}\.tile\.openstreetmap\.org/);
 
-    const backendSource = await fetch(`${baseUrl}/backend/src/server.js`);
+    const backendSource = await fetch(`${baseUrl}/CE-2/src/server.js`);
     assert.equal(backendSource.status, 404);
 
     const protectedSettings = await fetch(`${baseUrl}/api/signals`);

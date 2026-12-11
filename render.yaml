@@ -2,8 +2,8 @@ services:
   - type: web
     name: traffiq-backend
     runtime: node
-    buildCommand: npm ci --prefix backend
-    startCommand: npm start --prefix backend
+    buildCommand: npm ci --prefix CE-2
+    startCommand: npm start --prefix CE-2
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV

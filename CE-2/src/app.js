@@ -47,7 +47,7 @@ function createApp() {
     app.use('/api/auth', authRoutes);
     app.use('/api/signals', signalRoutes);
 
-    const frontendRoot = path.resolve(__dirname, '../../frontend');
+    const frontendRoot = path.resolve(__dirname, '../../CE-1');
     app.use('/css', express.static(path.join(frontendRoot, 'css')));
     app.use('/js', express.static(path.join(frontendRoot, 'js')));
     app.get('/traffic_hero.png', (req, res) => res.sendFile(path.join(frontendRoot, 'traffic_hero.png')));

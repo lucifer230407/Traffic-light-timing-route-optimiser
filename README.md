@@ -2,6 +2,12 @@
 
 Real-time traffic signal synchronization with time-dependent Dijkstra routing. Minimize intersection delays. Optimize every commute.
 
+**Live demo:** https://traffiq-sand.vercel.app ([dashboard](https://traffiq-sand.vercel.app/dashboard))
+
+| 424 | 2,367 | 699 km | 0.27 ms | 99% |
+|:---:|:---:|:---:|:---:|:---:|
+| signalised intersections | road junctions | of directed road | median route search | of signal wait removed by the corridor optimizer |
+
 ## Features
 
 - **Every Chandigarh intersection** — The `/dashboard` map is built from OpenStreetMap: 2,367 road junctions and 3,960 road segments on Chandigarh's major roads, with a traffic signal at each of the 424 intersections (64 of them roundabouts). Routes follow the real roads and one-way rules.
@@ -12,6 +18,67 @@ Real-time traffic signal synchronization with time-dependent Dijkstra routing. M
 - **Manual Signal Override** — Override individual signal colors, change phase timings, green-wave, randomize or reset the whole network.
 - **Live Trajectory Playback** — Replay the trip on a simulation clock; the car stops at every red and arrives exactly when predicted.
 - **Shareable trips** — Start, destination and departure time live in the URL.
+
+## By the numbers
+
+All figures come from running the app's own engine (`FE/src/engine/`) on the bundled Chandigarh network, not from estimates. Signal timings are modelled (see [Road network data](#road-network-data)), so treat trip and saving figures as simulation results, not field measurements.
+
+**The network**
+
+| Metric | Value |
+|--------|------:|
+| Road junctions (graph nodes) | 2,367 |
+| Directed road segments (graph edges) | 3,960 |
+| Directed road length | 699 km |
+| Signalised intersections | 424 |
+| of which roundabouts | 64 |
+| of which match a signal already mapped in OpenStreetMap | 23 |
+| Signal cycle lengths | 90 s, or 120 s where major roads meet; 4 s yellow |
+| Network data file | 310 KB |
+
+**Routing**, over 1,946 random trips across the city (500 origin/destination pairs at four departure times, trips under 1.5 km skipped)
+
+| Metric | Value |
+|--------|------:|
+| Average trip | 6.7 km, 16.6 min, 12.7 signals |
+| Share of trip time spent waiting at signals | 10% |
+| Fastest route, median search time | 0.27 ms (95th percentile 0.50 ms) |
+| Fastest route plus two alternatives, median | 1.2 ms |
+| Trips where the signal-aware route differs from the signal-blind one | 56% |
+| Time saved on those trips, on average | 7.6% |
+| Largest saving seen on one trip | 6 min 46 s |
+| Replay arrival vs. predicted arrival | within 0.1 s (40 trips checked) |
+
+**Time of day** (same trips, average door-to-door time)
+
+| Departure (IST) | Congestion factor on main roads | Average trip |
+|-----------------|:---:|---:|
+| 08:30 morning peak | ×1.44 | 18.8 min |
+| 13:00 midday | ×1.15 | 15.2 min |
+| 18:30 evening peak | ×1.70 | 20.5 min |
+| 23:00 night | ×0.90 | 12.1 min |
+
+**Corridor optimizer**, on 97 random midday trips
+
+| Metric | Value |
+|--------|------:|
+| Signal wait removed along the route | 99% |
+| Average trip time | 14.8 min → 13.3 min (−10%) |
+
+**Landing-page junction demo** (one simulated four-way junction, 20 simulated minutes, identical arrivals)
+
+| Controller | Average wait per car |
+|------------|---:|
+| Fixed timers | 5.4 s |
+| Adaptive timing | 3.1 s (−43%) |
+
+**Engineering**
+
+| Metric | Value |
+|--------|------:|
+| Automated tests | 15 frontend + 9 backend, run by CI on every PR |
+| Landing page JavaScript (gzipped) | 82 KB, with three.js (134 KB) loaded only when the 3D scenes are needed |
+| Scrolling the landing page / zooming the map | 60 fps in Chrome |
 
 ## How It Works
 
@@ -141,7 +208,9 @@ Protected endpoints require `Authorization: Bearer <token>`. Request bodies and 
 
 ## Deploy and test
 
-The repository includes a Render Blueprint in `render.yaml`. In Render, create a Blueprint from this existing GitHub repository, provide `MONGODB_URI` from MongoDB Atlas, and deploy. The build installs CE-2, builds `FE/dist`, and Render generates `JWT_SECRET`; the service serves both the React app (including `/dashboard`) and `/api` from the same deployed URL. In MongoDB Atlas, allow the Render service to connect to the cluster (use network access rules appropriate for your deployment).
+**Vercel (live demo).** `vercel.json` builds `FE/dist` as the static site and runs the CE-2 API as a serverless function (`api/index.js`) at `/api`. Set `MONGODB_URI` and `JWT_SECRET` in the Vercel project's environment variables to enable login and saving; without them the map, routing and landing page still work and the API answers with a clear "not configured" error. Deploy with `npx vercel deploy --prod`.
+
+**Render.** The repository also includes a Render Blueprint in `render.yaml`. In Render, create a Blueprint from this existing GitHub repository, provide `MONGODB_URI` from MongoDB Atlas, and deploy. The build installs CE-2, builds `FE/dist`, and Render generates `JWT_SECRET`; the service serves both the React app (including `/dashboard`) and `/api` from the same deployed URL. In MongoDB Atlas, allow the Render service to connect to the cluster (use network access rules appropriate for your deployment).
 
 Import `postman/TraffIQ.postman_collection.json` into Postman, set `baseUrl`, then run **Sign up** (or **Log in** if the test account already exists) to store a JWT. For the individual signal demo, run **Save signal settings**, **Get one signal**, **Update one signal position**, then **Delete one signal**. These protected requests use the collection's `signalId` variable (default `j1429381113`, Sukhna Path × Madhya Marg) and only access the signed-in user's saved settings. The browser uses the same-origin `/api` URL; if hosting the frontend separately, build it with `VITE_API_URL=https://your-api.example/api` and set `CLIENT_ORIGIN` on the API service to the exact frontend origin.
 

@@ -37,19 +37,19 @@ Real-time traffic signal synchronization with time-dependent Dijkstra routing. M
 
 ```bash
 git clone https://github.com/lucifer230407/Traffic-light-timing-route-optimiser.git
-cd Traffic-light-timing-route-optimiser/backend
+cd Traffic-light-timing-route-optimiser/CE-2
 cp .env.example .env
 # Set MONGODB_URI and a random JWT_SECRET (at least 32 characters) in .env
 npm install
 npm start
 ```
 
-Open `http://localhost:3000`. The Express server serves the frontend and API on the same origin. Do not open `frontend/index.html` directly as a file.
+Open `http://localhost:3000`. The Express server serves the frontend and API on the same origin. Do not open `CE-1/index.html` directly as a file.
 
 ## Project Structure
 
 ```
-├── frontend/               # Existing static web application
+├── CE-1/                   # Existing static web application
 │   ├── index.html
 │   ├── css/
 │   ├── js/
@@ -57,7 +57,7 @@ Open `http://localhost:3000`. The Express server serves the frontend and API on 
 │   │   ├── auth.js         # JWT login/signup client
 │   │   └── ...
 │   └── traffic_hero.png
-├── backend/
+├── CE-2/
 │   ├── src/
 │   │   ├── config/         # MongoDB connection
 │   │   ├── controllers/    # Auth and signal logic
@@ -105,7 +105,7 @@ The repository includes a Render Blueprint in `render.yaml`. In Render, create a
 
 Import `postman/TraffIQ.postman_collection.json` into Postman, set `baseUrl`, then run **Sign up** (or **Log in** if the test account already exists) to store a JWT. For the individual signal demo, run **Save signal settings**, **Get one signal**, **Update one signal position**, then **Delete one signal**. These protected requests use the collection's `signalId` variable (default `s1`) and only access the signed-in user's saved settings. The browser uses the same-origin `/api` URL; if hosting the frontend separately, define `window.TRAFFIQ_API_URL` before `js/api.js` and set `CLIENT_ORIGIN` on the API service to the exact frontend origin.
 
-Run backend checks with `cd backend && npm test`.
+Run backend checks with `cd CE-2 && npm test`.
 
 ## Team
 

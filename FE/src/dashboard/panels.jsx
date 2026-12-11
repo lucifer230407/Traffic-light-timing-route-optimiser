@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../components/Shared.jsx'
 import { Button, Panel, Stat } from './ui.jsx'
 import { PRESETS, STATE_DOT, STATE_TEXT, formatSeconds } from './constants.js'
+import heroPhoto from '../assets/dakshin-marg-signal.jpg'
 
 
 const ROUTE_NAMES = ['Optimal', 'Alternative B', 'Alternative C']
@@ -100,6 +101,44 @@ function BaselineCard({ baseline, optimal }) {
   )
 }
 
+// Photo: "Dakshin Marg - NH 5 - Hallomajra - Chandigarh 2016-08-05 6065" by Biswarup Ganguly,
+// Wikimedia Commons, CC BY 3.0. The licence requires the visible credit below.
+const PHOTO_PAGE = 'https://commons.wikimedia.org/wiki/File:Dakshin_Marg_-_NH_5_-_Hallomajra_-_Chandigarh_2016-08-05_6065.JPG'
+
+function IntroBanner({ compact }) {
+  return (
+    <figure className="relative overflow-hidden rounded-lg border border-dark-outline-variant/50">
+      <img
+        src={heroPhoto}
+        alt="Cars, scooters and a truck queued at a traffic signal on Dakshin Marg, Chandigarh"
+        width={800}
+        height={532}
+        className={`w-full object-cover transition-[height] duration-surface-enter ${compact ? 'h-24' : 'h-44'}`}
+        style={{ objectPosition: '50% 40%' }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0F0E0D] via-[#0F0E0D]/60 to-transparent" aria-hidden="true" />
+      <figcaption className="absolute inset-x-0 bottom-0 p-3 flex flex-col gap-0.5">
+        {!compact && (
+          <span className="font-title text-title-md text-dark-on-surface">Every red light costs you time.</span>
+        )}
+        <span className="font-body text-[12px] text-dark-on-surface-variant">
+          {compact ? 'Dakshin Marg, Chandigarh' : 'Pick a start and destination: Traffiq finds the route that meets the most greens.'}
+        </span>
+        <span className="font-label text-[10px] text-dark-on-surface-variant/80">
+          Photo:{' '}
+          <a href={PHOTO_PAGE} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2 hover:text-dark-primary">
+            Biswarup Ganguly
+          </a>
+          , Wikimedia Commons,{' '}
+          <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer noopener" className="underline underline-offset-2 hover:text-dark-primary">
+            CC BY 3.0
+          </a>
+        </span>
+      </figcaption>
+    </figure>
+  )
+}
+
 const clockText = (t) => (t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
 
 export function RoutePanel({
@@ -137,6 +176,7 @@ export function RoutePanel({
 
   return (
     <div className="flex flex-col gap-4">
+      <IntroBanner compact={routes.length > 0} />
       <Panel title="Route selection" icon="pin_drop">
         <label className="flex flex-col gap-1.5">
           <span className="font-label text-[11px] uppercase tracking-wider text-dark-on-surface-variant">Quick presets</span>

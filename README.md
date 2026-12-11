@@ -90,13 +90,14 @@ All figures come from running the app's own engine (`FE/src/engine/`) on the bun
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React 19, Vite, Tailwind CSS (`FE/`) |
+| Frontend | React 19, Vite, Tailwind CSS, three.js (`FE/`) |
 | Map | [Leaflet.js](https://leafletjs.com/) with [OpenStreetMap](https://www.openstreetmap.org/) tiles |
 | Road data | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass API, prebuilt into `FE/src/data/chandigarh-network.json` |
 | Routing | Custom time-dependent Dijkstra (binary heap), penalty-based alternatives, Yen's K-shortest paths (`FE/src/engine/`) |
 | Backend | Node.js, Express, MongoDB Atlas, Mongoose |
 | Authentication | bcrypt password hashing, JWT bearer tokens |
 | Persistence | MongoDB (user accounts and per-user signal settings) |
+| Hosting | Vercel (static site + serverless API), or Render |
 
 ## Getting Started
 
@@ -132,10 +133,13 @@ npm run dev          # http://localhost:5173, proxies /api to :3000
 │   ├── scripts/
 │   │   └── build-network.mjs  # Downloads Chandigarh roads + signals from OSM and builds the network
 │   ├── src/
+│   │   ├── assets/         # Credited Chandigarh photos
 │   │   ├── components/     # Landing page sections
 │   │   ├── dashboard/      # /dashboard: map, route/signal/metrics panels, auth dialog
 │   │   ├── data/           # chandigarh-network.json (generated, committed)
 │   │   ├── engine/         # Road graph, time-dependent Dijkstra, alternatives, signal network, trip playback
+│   │   ├── hooks/          # Scroll and interaction effects
+│   │   ├── three/          # three.js models and 3D scenes for the landing page
 │   │   └── lib/            # API client (JWT session) and minimal router
 │   ├── test/               # Engine tests (node --test)
 │   └── dist/               # Production build (served by CE-2)
@@ -149,6 +153,8 @@ npm run dev          # http://localhost:5173, proxies /api to :3000
 │   │   ├── app.js
 │   │   └── server.js
 │   └── test/
+├── api/index.js            # Vercel serverless entry for the CE-2 API
+├── vercel.json             # Vercel build, rewrites and headers
 ├── .github/workflows/ci.yml  # Lint, tests and build on every PR
 ├── postman/TraffIQ.postman_collection.json
 └── render.yaml

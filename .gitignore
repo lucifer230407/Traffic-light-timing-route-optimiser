@@ -1,3 +1,5 @@
 CE-2/.env
 CE-2/node_modules/
 .DS_Store
+
+.vercel

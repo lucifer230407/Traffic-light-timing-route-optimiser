@@ -6,7 +6,8 @@ const {
     saveSignals,
     getSignal,
     updateSignal,
-    deleteSignal
+    deleteSignal,
+    MAX_SIGNALS
 } = require('../src/controllers/signalController');
 
 function createResponse() {
@@ -36,7 +37,13 @@ test('accepts a valid signal settings list', () => {
     }]), true);
 });
 
-test('rejects invalid IDs, cycles, and more than 40 signals', () => {
+test('accepts real-intersection IDs and a full city plan', () => {
+    const base = { lat: 30.7398, lon: 76.7827, cycle: [30, 5, 25, 5], phaseOffset: 12, isManual: false, manualState: null };
+    assert.equal(validateSignals([{ ...base, id: 'j1431072917' }]), true);
+    assert.equal(validateSignals(Array.from({ length: MAX_SIGNALS }, (_, index) => ({ ...base, id: `j${index}` }))), true);
+});
+
+test('rejects invalid IDs, cycles, and more than the signal limit', () => {
     const valid = {
         id: 's1',
         lat: 30.749,
@@ -46,11 +53,13 @@ test('rejects invalid IDs, cycles, and more than 40 signals', () => {
         manualState: null
     };
 
-    assert.equal(validateSignals([{ ...valid, id: 's41' }]), false);
+    assert.equal(validateSignals([{ ...valid, id: '41' }]), false);
+    assert.equal(validateSignals([{ ...valid, id: 'j 1' }]), false);
+    assert.equal(validateSignals([{ ...valid, id: `j${'1'.repeat(40)}` }]), false);
     assert.equal(validateSignals([{ ...valid, cycle: [0, 5, 25, 5] }]), false);
     assert.equal(validateSignals([{ ...valid, phaseOffset: 65 }]), false);
     assert.equal(validateSignals([{ ...valid }, { ...valid }]), false);
-    assert.equal(validateSignals(Array.from({ length: 41 }, (_, index) => ({ ...valid, id: `s${(index % 40) + 1}` }))), false);
+    assert.equal(validateSignals(Array.from({ length: MAX_SIGNALS + 1 }, (_, index) => ({ ...valid, phaseOffset: 0, id: `j${index}` }))), false);
 });
 
 test('saves signal coordinates under the authenticated user', async (t) => {

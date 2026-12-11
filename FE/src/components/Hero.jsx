@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, PulseDot } from './Shared.jsx'
+import { LINKS } from '../links.js'
+import { linkProps } from '../lib/router.js'
+import heroImage from '../assets/dakshin-marg-boulevard.jpg'
 
-const HERO_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrCsI_cvfDz8y0HLMFG3gyPRmnuoaFGn1X0pKngbGn3-p2gDbqqaOCy92AflcIuhdp8-6rp2bLHdBjJmcfvMxfJyrnvVeuA15z8N5_nv_GlIqT_7h6pgxHp6HeE_BLEI40xAz18YLwEb73WJD2dVzamQ2h5zmKm6NdA3IB70qEfTwbOgfZLSE8GkE84wv_PEacjaLHZVzrlgdOBkFXov7tlZXhadT7NzI9QrH0fr2ZuYoe74Qi16kFkzG3sqDfBR5wx2vxU'
+// Dakshin Marg, Chandigarh. Photo: Biswarup Ganguly, Wikimedia Commons, CC BY 3.0 (credited below).
+const HERO_PHOTO_PAGE = 'https://commons.wikimedia.org/wiki/File:Dakshin_Marg_-_NH_5_-_Hallomajra_-_Chandigarh_2016-08-05_6063.JPG'
 
 const NAV_LINK =
   'px-4 py-1.5 rounded-full font-label text-label-sm uppercase text-light-on-primary hover:bg-light-surface-container-lowest/15 transition-colors duration-state-change'
@@ -111,6 +114,37 @@ function useCanvasVideo(canvasRef, videoRef, playingRef) {
   }, [canvasRef, videoRef, playingRef])
 }
 
+// 3D traffic signal on the right of the hero. three.js loads after first paint, desktop only.
+function HeroSignal3D() {
+  const canvasRef = useRef(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) return
+    let dispose = null
+    let cancelled = false
+    const load = () =>
+      import('../three/heroSignal.js')
+        .then(({ mountHeroSignal }) => {
+          if (cancelled) return
+          dispose = mountHeroSignal(canvasRef.current)
+          setReady(true)
+        })
+        .catch(() => {})
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(load, { timeout: 1200 }) : setTimeout(load, 300)
+    return () => {
+      cancelled = true
+      window.cancelIdleCallback?.(idle)
+      clearTimeout(idle)
+      dispose?.()
+    }
+  }, [])
+  return (
+    <div className={`pointer-events-none absolute inset-y-0 right-0 w-[46%] z-[5] hidden lg:block transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true">
+      <canvas ref={canvasRef} className="w-full h-full" />
+    </div>
+  )
+}
+
 export default function Hero() {
   const canvasRef = useRef(null)
   const videoRef = useRef(null)
@@ -132,8 +166,8 @@ export default function Hero() {
       {/* Background image + live canvas video */}
       <div id="heroMediaLayer" className="absolute inset-0 z-0 will-change-transform">
         <img
-          src={HERO_IMAGE}
-          alt="Golden hour urban boulevard intersection with glowing traffic signals"
+          src={heroImage}
+          alt="Traffic on tree-lined Dakshin Marg, Chandigarh"
           className="w-full h-full object-cover object-center"
         />
         <canvas ref={canvasRef} width="1280" height="720" className="hidden" aria-hidden="true"></canvas>
@@ -148,6 +182,8 @@ export default function Hero() {
         <div className="absolute inset-0 bg-gradient-to-r from-dark-background/85 via-dark-background/50 to-dark-background/25"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-dark-background/75 via-transparent to-dark-background/55"></div>
       </div>
+
+      <HeroSignal3D />
 
       {/* Header */}
       <header className="relative z-20 w-full max-w-7xl mx-auto px-6 md:px-10 pt-6 pb-4 flex items-center justify-between gap-4">
@@ -166,6 +202,7 @@ export default function Hero() {
           <a href="#how-it-works" className={NAV_LINK}>How It Works</a>
           <a href="#corridors" className={NAV_LINK}>Corridors</a>
           <a href="#optimizer" className={NAV_LINK}>Live Demo</a>
+          <a {...linkProps(LINKS.dashboard)} className={NAV_LINK}>Chandigarh Map</a>
           <span className="w-px h-4 bg-light-surface-container-lowest/25 mx-1" aria-hidden="true"></span>
           <button
             type="button"
@@ -185,7 +222,7 @@ export default function Hero() {
             For Cities
           </a>
           <a
-            href="#optimizer"
+            {...linkProps(LINKS.dashboard)}
             className="magnetic-cta inline-flex items-center justify-center gap-2 rounded-full bg-dark-primary text-dark-on-primary px-4 sm:px-5 py-2.5 font-label text-label-lg shadow-sm hover:opacity-90 transition-all duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary"
           >
             <span>Launch Live Optimizer</span>
@@ -229,6 +266,22 @@ export default function Hero() {
             We build signal timing the way cities earn trust. Second by second, with live vision, clearing
             congestion before it forms.
           </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2 hero-line-in" style={{ '--line-delay': '520ms' }}>
+            <a
+              {...linkProps(LINKS.dashboard)}
+              className="inline-flex items-center gap-2 rounded-full bg-dark-primary text-dark-on-primary px-6 py-3 font-label text-label-lg shadow-sm hover:opacity-90 transition-opacity duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary"
+            >
+              <Icon name="map" className="text-[18px]" />
+              <span>Find the fastest route in Chandigarh</span>
+            </a>
+            <a
+              href="#optimizer"
+              className="inline-flex items-center gap-2 rounded-full bg-light-surface-container-lowest/15 backdrop-blur-md border border-light-surface-container-lowest/25 px-5 py-3 font-label text-label-lg text-light-on-primary hover:bg-light-surface-container-lowest/25 transition-colors duration-state-change"
+            >
+              See the timing demo
+            </a>
+          </div>
         </div>
       </main>
 
@@ -247,6 +300,15 @@ export default function Hero() {
           <Icon name="keyboard_arrow_down" className="text-[24px] animate-float-cue" />
         </a>
 
+        <div className="flex items-center gap-3">
+        <a
+          href={HERO_PHOTO_PAGE}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="hidden md:inline font-label text-[10px] text-light-on-primary/55 hover:text-light-on-primary"
+        >
+          Photo: Biswarup Ganguly, CC BY 3.0
+        </a>
         <button
           type="button"
           onClick={toggleVideo}
@@ -255,6 +317,7 @@ export default function Hero() {
           <Icon name={isPlaying ? 'pause' : 'play_arrow'} className="text-[16px]" />
           <span>{isPlaying ? 'Pause Video' : 'Play Video'}</span>
         </button>
+        </div>
       </div>
     </section>
   )

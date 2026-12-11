@@ -1,5 +1,8 @@
-// Pages these links point to don't exist in FE yet; update once they're built.
+import { ROUTES } from './lib/router.js'
+
+// Landing-page links into the live Chandigarh optimizer dashboard.
 export const LINKS = {
-  intersectionDetail: '#optimizer',
-  operatorSettings: '#',
+  dashboard: ROUTES.dashboard,
+  intersectionDetail: ROUTES.dashboard,
+  operatorSettings: ROUTES.dashboard,
 }

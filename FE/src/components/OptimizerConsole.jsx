@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLink, PulseDot } from './Shared.jsx'
+import { useScrollProgress } from '../hooks/useScrollProgress.js'
 import { LINKS } from '../links.js'
 
 const WARM = '#FFB780'
@@ -102,16 +103,23 @@ export default function OptimizerConsole() {
     return () => clearInterval(id)
   }, [mode])
 
+  const sectionRef = useRef(null)
+  useScrollProgress(sectionRef, null, 'enter', { decorative: true })
+
   function selectMode(next) {
     setMode(next)
     setPhaseSeconds(MODES[next].phaseSeconds)
   }
 
   return (
-    <section id="optimizer" className="w-full bg-dark-background py-20 md:py-28 px-6 md:px-10">
+    <section ref={sectionRef} id="optimizer" style={{ '--p': 0 }} className="w-full bg-dark-background py-20 md:py-28 px-6 md:px-10">
       <div
-        data-reveal="scale"
-        className="max-w-7xl mx-auto rounded-xl bg-dark-surface-container border border-dark-outline-variant/50 p-8 md:p-12 flex flex-col gap-10"
+        style={{
+          transform: 'perspective(1400px) translate3d(0, calc((1 - var(--p)) * 60px), 0) rotateX(calc((1 - var(--p)) * 10deg)) scale(calc(0.9 + 0.1 * var(--p)))',
+          opacity: 'calc(0.25 + 0.75 * var(--p))',
+          transformOrigin: '50% 0%',
+        }}
+        className="will-change-transform max-w-7xl mx-auto rounded-xl bg-dark-surface-container border border-dark-outline-variant/50 p-8 md:p-12 flex flex-col gap-10"
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-dark-outline-variant/40">
           <div className="flex flex-col gap-3 max-w-2xl">

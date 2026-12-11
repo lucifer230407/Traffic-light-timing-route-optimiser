@@ -1,9 +1,13 @@
 const SignalSettings = require('../models/SignalSettings');
 
-const signalIdPattern = /^s([1-9]|[1-3]\d|40)$/;
+// Signal IDs come from the frontend's road network: "j<OSM node id>" for real Chandigarh
+// intersections, or the legacy "s1".."s40" demo grid IDs.
+const signalIdPattern = /^[a-z][a-z0-9_-]{0,39}$/i;
+const MAX_SIGNALS = 1000;
+const ID_ERROR = 'Signal ID must be 1-40 letters, digits, "_" or "-", starting with a letter.';
 
 function validateSignals(signals) {
-    if (!Array.isArray(signals) || signals.length > 40) return false;
+    if (!Array.isArray(signals) || signals.length > MAX_SIGNALS) return false;
 
     const ids = new Set();
     return signals.every((signal) => {
@@ -30,7 +34,7 @@ function validateSignals(signals) {
 
 function getSignal(req, res, next) {
     if (!signalIdPattern.test(req.params.id)) {
-        return res.status(400).json({ error: 'Signal ID must be between s1 and s40.' });
+        return res.status(400).json({ error: ID_ERROR });
     }
 
     SignalSettings.findOne({ userId: req.userId })
@@ -55,7 +59,7 @@ async function getSignals(req, res, next) {
 async function saveSignals(req, res, next) {
     const signals = req.body.signals;
     if (!validateSignals(signals)) {
-        return res.status(400).json({ error: 'Signal settings are invalid or exceed the 40-signal limit.' });
+        return res.status(400).json({ error: `Signal settings are invalid or exceed the ${MAX_SIGNALS}-signal limit.` });
     }
 
     try {
@@ -73,7 +77,7 @@ async function saveSignals(req, res, next) {
 async function updateSignal(req, res, next) {
     const { id } = req.params;
     if (!signalIdPattern.test(id)) {
-        return res.status(400).json({ error: 'Signal ID must be between s1 and s40.' });
+        return res.status(400).json({ error: ID_ERROR });
     }
 
     const allowedFields = new Set(['lat', 'lon', 'cycle', 'phaseOffset', 'isManual', 'manualState']);
@@ -115,7 +119,7 @@ async function updateSignal(req, res, next) {
 async function deleteSignal(req, res, next) {
     const { id } = req.params;
     if (!signalIdPattern.test(id)) {
-        return res.status(400).json({ error: 'Signal ID must be between s1 and s40.' });
+        return res.status(400).json({ error: ID_ERROR });
     }
 
     try {
@@ -138,5 +142,6 @@ module.exports = {
     saveSignals,
     updateSignal,
     deleteSignal,
-    validateSignals
+    validateSignals,
+    MAX_SIGNALS
 };

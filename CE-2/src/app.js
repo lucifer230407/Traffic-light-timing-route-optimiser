@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
@@ -18,11 +19,12 @@ function createApp() {
         contentSecurityPolicy: {
             directives: {
                 defaultSrc: ["'self'"],
-                scriptSrc: ["'self'", 'https://unpkg.com'],
-                styleSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://cdn.jsdelivr.net', 'https://fonts.googleapis.com'],
-                fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net'],
-                imgSrc: ["'self'", 'data:', 'https:'],
-                connectSrc: ["'self'", 'https://unpkg.com']
+                scriptSrc: ["'self'"],
+                styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+                fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+                imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+                mediaSrc: ["'self'", 'blob:'],
+                connectSrc: ["'self'"]
             }
         }
     }));
@@ -39,7 +41,8 @@ function createApp() {
             }
         })(req, res, next);
     });
-    app.use(express.json({ limit: '64kb' }));
+    // A full plan for every Chandigarh intersection is ~60 KB of JSON.
+    app.use(express.json({ limit: '512kb' }));
 
     app.get('/api/health', (req, res) => {
         res.json({ status: 'ok' });
@@ -47,11 +50,20 @@ function createApp() {
     app.use('/api/auth', authRoutes);
     app.use('/api/signals', signalRoutes);
 
-    const frontendRoot = path.resolve(__dirname, '../../CE-1');
-    app.use('/css', express.static(path.join(frontendRoot, 'css')));
-    app.use('/js', express.static(path.join(frontendRoot, 'js')));
-    app.get('/traffic_hero.png', (req, res) => res.sendFile(path.join(frontendRoot, 'traffic_hero.png')));
-    app.get('/', (req, res) => res.sendFile(path.join(frontendRoot, 'index.html')));
+    // Serve the built React app (FE/dist). Unknown non-API GETs fall back to
+    // index.html so client-side routes such as /dashboard load directly.
+    const frontendRoot = path.resolve(process.env.FRONTEND_DIST || path.join(__dirname, '../../FE/dist'));
+    const frontendIndex = path.join(frontendRoot, 'index.html');
+    app.use(express.static(frontendRoot, { index: false, maxAge: '1h' }));
+    app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+    app.get('*', (req, res, next) => {
+        if (!req.accepts('html')) return next();
+        if (!fs.existsSync(frontendIndex)) {
+            return res.status(503).json({ error: 'Frontend is not built. Run "npm run build" in FE.' });
+        }
+        res.set('Cache-Control', 'no-cache');
+        res.sendFile(frontendIndex);
+    });
 
     app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
     app.use((error, req, res, next) => {

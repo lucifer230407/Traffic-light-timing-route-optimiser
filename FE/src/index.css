@@ -58,3 +58,70 @@
   15% { opacity: 1; }
   85% { opacity: 1; }
   100% { transform: translateX(420%); opacity: 0; }
+}
+.wave-beam { animation: waveStreak 4.5s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+.tilt-card {
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), border-color 280ms ease;
+  position: relative;
+}
+.tilt-glare {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  background: radial-gradient(360px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 183, 128, 0.14), transparent 65%);
+  z-index: 2;
+}
+.tilt-card:hover .tilt-glare { opacity: 1; }
+
+@keyframes dashFlow { to { stroke-dashoffset: -48; } }
+.flow-lane-active { stroke-dasharray: 8 16; animation: dashFlow 1.1s linear infinite; }
+.flow-lane-slow { stroke-dasharray: 4 20; animation: dashFlow 3.6s linear infinite; }
+
+@keyframes scanSweep {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15% { opacity: 0.7; }
+  85% { opacity: 0.7; }
+  100% { transform: translateY(420%); opacity: 0; }
+}
+.animate-scan-sweep { animation: scanSweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+@keyframes marqueeScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-marquee { animation: marqueeScroll 28s linear infinite; }
+.marquee-wrap:hover .animate-marquee { animation-play-state: paused; }
+
+@keyframes waveNodePulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.85); }
+  35% { opacity: 1; transform: scale(1.25); }
+}
+.wave-node {
+  animation: waveNodePulse 2.4s ease-in-out infinite;
+  animation-delay: var(--node-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe-only,
+  .animate-float-cue,
+  .animate-signal-pulse,
+  .hero-line-in,
+  .wave-beam,
+  .flow-lane-active,
+  .flow-lane-slow,
+  .animate-scan-sweep,
+  .animate-marquee,
+  .wave-node { animation: none !important; transition: none !important; }
+  [data-reveal],
+  [data-reveal].is-pending-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    transition: none !important;
+  }
+}

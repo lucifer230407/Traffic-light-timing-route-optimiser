@@ -1,10 +1,11 @@
 import { LINKS } from '../links.js'
+import { linkProps } from '../lib/router.js'
 
 const FOOTER_LINKS = [
   { href: '#how-it-works', label: 'The Idea' },
   { href: '#corridors', label: 'Capabilities' },
-  { href: LINKS.intersectionDetail, label: 'Intersection Detail' },
-  { href: LINKS.operatorSettings, label: 'Operator Settings' },
+  { href: LINKS.dashboard, label: 'Live Optimizer' },
+  { href: LINKS.operatorSettings, label: 'Signal Control' },
 ]
 
 export default function Footer() {
@@ -25,7 +26,7 @@ export default function Footer() {
           {FOOTER_LINKS.map((link) => (
             <a
               key={link.label}
-              href={link.href}
+              {...(link.href.startsWith('/') ? linkProps(link.href) : { href: link.href })}
               className="font-label text-label-sm uppercase text-dark-on-surface-variant hover:text-dark-on-surface"
             >
               {link.label}

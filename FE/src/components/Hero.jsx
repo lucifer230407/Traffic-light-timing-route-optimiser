@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, PulseDot } from './Shared.jsx'
+import { LINKS } from '../links.js'
+import { linkProps } from '../lib/router.js'
 
 const HERO_IMAGE =
   'https://lh3.googleusercontent.com/aida/ALJJyrCsI_cvfDz8y0HLMFG3gyPRmnuoaFGn1X0pKngbGn3-p2gDbqqaOCy92AflcIuhdp8-6rp2bLHdBjJmcfvMxfJyrnvVeuA15z8N5_nv_GlIqT_7h6pgxHp6HeE_BLEI40xAz18YLwEb73WJD2dVzamQ2h5zmKm6NdA3IB70qEfTwbOgfZLSE8GkE84wv_PEacjaLHZVzrlgdOBkFXov7tlZXhadT7NzI9QrH0fr2ZuYoe74Qi16kFkzG3sqDfBR5wx2vxU'
@@ -166,6 +168,7 @@ export default function Hero() {
           <a href="#how-it-works" className={NAV_LINK}>How It Works</a>
           <a href="#corridors" className={NAV_LINK}>Corridors</a>
           <a href="#optimizer" className={NAV_LINK}>Live Demo</a>
+          <a {...linkProps(LINKS.dashboard)} className={NAV_LINK}>Chandigarh Map</a>
           <span className="w-px h-4 bg-light-surface-container-lowest/25 mx-1" aria-hidden="true"></span>
           <button
             type="button"
@@ -185,7 +188,7 @@ export default function Hero() {
             For Cities
           </a>
           <a
-            href="#optimizer"
+            {...linkProps(LINKS.dashboard)}
             className="magnetic-cta inline-flex items-center justify-center gap-2 rounded-full bg-dark-primary text-dark-on-primary px-4 sm:px-5 py-2.5 font-label text-label-lg shadow-sm hover:opacity-90 transition-all duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary"
           >
             <span>Launch Live Optimizer</span>
@@ -229,6 +232,22 @@ export default function Hero() {
             We build signal timing the way cities earn trust. Second by second, with live vision, clearing
             congestion before it forms.
           </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2 hero-line-in" style={{ '--line-delay': '520ms' }}>
+            <a
+              {...linkProps(LINKS.dashboard)}
+              className="inline-flex items-center gap-2 rounded-full bg-dark-primary text-dark-on-primary px-6 py-3 font-label text-label-lg shadow-sm hover:opacity-90 transition-opacity duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary"
+            >
+              <Icon name="map" className="text-[18px]" />
+              <span>Find the fastest route in Chandigarh</span>
+            </a>
+            <a
+              href="#optimizer"
+              className="inline-flex items-center gap-2 rounded-full bg-light-surface-container-lowest/15 backdrop-blur-md border border-light-surface-container-lowest/25 px-5 py-3 font-label text-label-lg text-light-on-primary hover:bg-light-surface-container-lowest/25 transition-colors duration-state-change"
+            >
+              See the timing demo
+            </a>
+          </div>
         </div>
       </main>
 

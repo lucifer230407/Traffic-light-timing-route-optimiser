@@ -1,3 +1,5 @@
+import { linkProps } from '../lib/router.js'
+
 // Small building blocks reused across sections.
 
 export function Icon({ name, className = '' }) {
@@ -31,7 +33,7 @@ export function WaveDivider({ delay }) {
 export function ArrowLink({ href, children }) {
   return (
     <a
-      href={href}
+      {...(href.startsWith('/') ? linkProps(href) : { href })}
       className="group inline-flex items-center gap-2 font-label text-label-lg text-dark-primary hover:text-dark-secondary transition-colors duration-state-change"
     >
       <span>{children}</span>

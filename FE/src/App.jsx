@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import Hero from './components/Hero.jsx'
 import Marquee from './components/Marquee.jsx'
 import IdeaSection from './components/IdeaSection.jsx'
@@ -6,8 +7,32 @@ import OptimizerConsole from './components/OptimizerConsole.jsx'
 import Footer from './components/Footer.jsx'
 import { WaveDivider } from './components/Shared.jsx'
 import { useInteractiveEffects, useScrollEffects } from './hooks/usePageEffects.js'
+import { ROUTES, usePathname } from './lib/router.js'
+
+// The dashboard bundles Leaflet and the Chandigarh road network, so it loads on demand.
+const Dashboard = lazy(() => import('./dashboard/Dashboard.jsx'))
+
+function Loading() {
+  return (
+    <div className="h-dvh grid place-items-center bg-dark-background text-dark-on-surface-variant font-label text-label-lg">
+      Loading Chandigarh road network…
+    </div>
+  )
+}
 
 export default function App() {
+  const path = usePathname()
+  if (path.replace(/\/+$/, '') === ROUTES.dashboard) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Dashboard />
+      </Suspense>
+    )
+  }
+  return <Landing />
+}
+
+function Landing() {
   const progressBarRef = useScrollEffects()
   const spotlightRef = useInteractiveEffects()
 

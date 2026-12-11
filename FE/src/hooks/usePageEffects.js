@@ -42,15 +42,22 @@ export function useScrollEffects() {
     let ticking = false
     let rafId
 
+    // Wipe reveals start fully clipped, and Chrome reports a fully clipped element as never
+    // intersecting, so those are watched through their parent instead.
+    const watched = new Map() // observed element -> reveal targets
+    const watchTargetFor = (el) => (el.dataset.reveal?.startsWith('wipe') && el.parentElement ? el.parentElement : el)
     const observer =
       'IntersectionObserver' in window
         ? new IntersectionObserver(
             (entries) => {
               entries.forEach((entry) => {
                 if (!entry.isIntersecting) return
-                entry.target.classList.remove('is-pending-reveal')
-                entry.target.classList.add('is-visible')
-                entry.target.querySelectorAll('[data-count-target]').forEach(animateCounter)
+                for (const el of watched.get(entry.target) || []) {
+                  el.classList.remove('is-pending-reveal')
+                  el.classList.add('is-visible')
+                  el.querySelectorAll('[data-count-target]').forEach(animateCounter)
+                }
+                watched.delete(entry.target)
                 observer.unobserve(entry.target)
               })
             },
@@ -64,7 +71,10 @@ export function useScrollEffects() {
       revealTargets.forEach((el) => {
         if (el.getBoundingClientRect().top > window.innerHeight * 0.95) {
           el.classList.add('is-pending-reveal')
-          observer.observe(el)
+          const target = watchTargetFor(el)
+          if (!watched.has(target)) watched.set(target, [])
+          watched.get(target).push(el)
+          observer.observe(target)
         } else {
           el.classList.add('is-visible')
         }
@@ -83,7 +93,7 @@ export function useScrollEffects() {
           progressBarRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`
         }
         const clampedY = Math.min(scrollY, 900)
-        if (heroMedia) heroMedia.style.transform = `translate3d(0, ${(clampedY * 0.16).toFixed(1)}px, 0)`
+        if (heroMedia) heroMedia.style.transform = `translate3d(0, ${(clampedY * 0.16).toFixed(1)}px, 0) scale(${(1 + clampedY * 0.00028).toFixed(4)})`
         if (heroText) {
           heroText.style.transform = `translate3d(0, ${(-clampedY * 0.08).toFixed(1)}px, 0)`
           heroText.style.opacity = Math.max(1 - clampedY / 680, 0.15).toFixed(3)

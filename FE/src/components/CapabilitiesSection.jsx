@@ -1,13 +1,35 @@
+import { useRef } from 'react'
 import { ArrowLink, PulseDot } from './Shared.jsx'
+import { useScrollProgress } from '../hooks/useScrollProgress.js'
 import { LINKS } from '../links.js'
 
+import signalArrows from '../assets/signal-arrows-night.jpg'
+import roadLightTrails from '../assets/chandigarh-road-light-trails.jpg'
+import ctuBus from '../assets/ctu-bus-roundabout.jpg'
+
+// Photos from Wikimedia Commons; each is credited under its card as its licence requires.
 const IMG = {
-  sensor:
-    'https://lh3.googleusercontent.com/aida/ALJJyrAV1GooZqFvMJ8Awo778M-8XGWyAWYRaciBKWpEWJzxxsDdi6euh8G4F0YV4xmyiezce8c8BCFYFPmhbmx43nbaYXGlyN_88t2j1saplw3IxSivM3_sL_3z-8fPRd9zmYul3jPDLCc_3I3PgJgyhyHfE2kbS-846TQLi23RBT1YU12XHiXsefVmpxL0kiUAhZTg5EIDICW0h0tyAH3i8zW6FKK5oTLpxitlWYD1jPxcVl-8pND5ZUaJmIG1fLSkFUwB',
-  avenue:
-    'https://lh3.googleusercontent.com/aida/ALJJyrC9_jZxOwJqnbU8ttR6Tp0IF9kMCi80qycxc8Xwv17swP3h0gokS_7LE0LTWpR7Ulase_LUllCDO3YjtnQFCxNtAkGXdrwS6YOSlaeITokTJDYiU_77FESO0sdZflS8kgMU8Enz4nxGOPw_xe6mTKKlzyWVAKfy-1FBhR7XuIrFMbZIT2AkVunojrIlMcYJb6GsaItut2HyNfXWP5fSixp3JbbHTI88i8Ur7KcZU0ksel2_QAhu_lvJiklP2-VO1GG3',
-  tram:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDRa2WP4arlWUWYwxf6qmcYZ9dsTEIxCM_sa0Soi2cs49M4uzYPIkqRAiYXIO-o8C32N0VExjbEwtsV5R2Jrfn9Gi2WS25iJs2CwL6JaYs9_KB-RfgFHfUSTUp2kSl8Kn4tHkfVE9mY6M0kmO4lcSImLwA3p-unORxVLPI391tBQq31PXKAQxqeHFxhOyxoI-7MxBe8N2GZsZ1mJR9sED-gXCvB5UkWIlwzkqfPtBBjER6zyfMb1MckVGDy8_yxU9_7BVI',
+  sensor: {
+    src: signalArrows,
+    credit: 'Abhishek Singh',
+    license: 'CC BY-SA 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/',
+    page: 'https://commons.wikimedia.org/wiki/File:Mumbai_traffic_light_-_Flickr_-_askmeaks.jpg',
+  },
+  avenue: {
+    src: roadLightTrails,
+    credit: 'Pm.madhav',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    page: 'https://commons.wikimedia.org/wiki/File:Chandigarhroad.JPG',
+  },
+  tram: {
+    src: ctuBus,
+    credit: 'Blessonprakash92',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    page: 'https://commons.wikimedia.org/wiki/File:CTUbus2.jpg',
+  },
 }
 
 const BADGE =
@@ -45,7 +67,7 @@ const ROWS = [
     title: 'Optical Queue Sensing',
     body: 'Estimates vehicle density, turning queues, and waiting pedestrians from standard mast cameras—no road trenching or inductive loop maintenance required.',
     img: IMG.sensor,
-    alt: 'Optical traffic sensor mast at golden hour',
+    alt: 'Signal heads glowing with left, straight and right arrows at night',
     overlay: (
       <>
         <div
@@ -61,24 +83,26 @@ const ROWS = [
     title: 'Green-Wave Sync',
     body: 'Neighboring intersections share upstream arrival forecasts so platoons glide through consecutive greens instead of stopping block by block.',
     img: IMG.avenue,
-    alt: 'Tree-lined city avenue flowing smoothly at dusk',
+    alt: 'Car light trails along a tree-lined Chandigarh road at dusk',
     overlay: <WaveSyncBadge />,
     reversed: true,
   },
   {
     eyebrow: '03 · Priority',
     title: 'Transit & Emergency',
-    body: 'Recognizes approaching buses, trams, and emergency vehicles to clear paths safely while keeping cross-street delays minimal.',
+    body: 'Recognizes approaching CTU buses, ambulances, and fire engines to clear paths safely while keeping cross-street delays minimal.',
     img: IMG.tram,
-    alt: 'City tram and commuters crossing a sunlit intersection',
-    overlay: <StatusBadge text="TRAM #12 · PRIORITY GRANTED" />,
+    alt: 'Green CTU electric bus going round a roundabout in Chandigarh',
+    overlay: <StatusBadge text="CTU BUS · PRIORITY GRANTED" />,
   },
 ]
 
 function CapabilityRow({ row }) {
   const { reversed } = row
+  const ref = useRef(null)
+  useScrollProgress(ref, null, 'through', { decorative: true })
   return (
-    <article className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+    <article ref={ref} style={{ '--p': 0.5 }} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
       <div
         className={`tilt-card group lg:col-span-7 rounded-lg overflow-hidden border border-dark-outline-variant/40 aspect-[16/10] bg-dark-surface-container relative ${
           reversed ? 'order-1 lg:order-2' : ''
@@ -87,12 +111,24 @@ function CapabilityRow({ row }) {
         style={{ '--reveal-delay': '0ms' }}
       >
         <div className="tilt-glare" aria-hidden="true"></div>
-        <img
-          src={row.img}
-          alt={row.alt}
-          className="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105"
-        />
+        {/* Photo drifts inside its frame as the card scrolls past. */}
+        <div className="absolute inset-0 will-change-transform" style={{ transform: 'translate3d(0, calc((0.5 - var(--p)) * 16%), 0) scale(1.18)' }}>
+          <img
+            src={row.img.src}
+            alt={row.alt}
+            loading="lazy"
+            className="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105"
+          />
+        </div>
         {row.overlay}
+        <a
+          href={row.img.page}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="absolute top-3 right-3 z-10 rounded-full bg-dark-background/70 backdrop-blur px-2.5 py-1 font-label text-[10px] text-dark-on-surface-variant hover:text-dark-primary"
+        >
+          Photo: {row.img.credit}, {row.img.license}
+        </a>
       </div>
       <div
         className={`lg:col-span-5 flex flex-col gap-4 ${reversed ? 'lg:pr-6 order-2 lg:order-1' : 'lg:pl-6'}`}

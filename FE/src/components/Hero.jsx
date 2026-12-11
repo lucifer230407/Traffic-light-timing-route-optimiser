@@ -128,3 +128,134 @@ export default function Hero() {
   }
 
   return (
+    <section className="relative min-h-screen w-full overflow-hidden bg-dark-background text-dark-on-background flex flex-col justify-between">
+      {/* Background image + live canvas video */}
+      <div id="heroMediaLayer" className="absolute inset-0 z-0 will-change-transform">
+        <img
+          src={HERO_IMAGE}
+          alt="Golden hour urban boulevard intersection with glowing traffic signals"
+          className="w-full h-full object-cover object-center"
+        />
+        <canvas ref={canvasRef} width="1280" height="720" className="hidden" aria-hidden="true"></canvas>
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover opacity-80 mix-blend-screen pointer-events-none"
+        ></video>
+        <div className="absolute inset-0 bg-gradient-to-r from-dark-background/85 via-dark-background/50 to-dark-background/25"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-dark-background/75 via-transparent to-dark-background/55"></div>
+      </div>
+
+      {/* Header */}
+      <header className="relative z-20 w-full max-w-7xl mx-auto px-6 md:px-10 pt-6 pb-4 flex items-center justify-between gap-4">
+        <a
+          href="#"
+          className="flex items-center gap-2.5 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-on-primary rounded-full px-1"
+        >
+          <span className="font-display italic text-headline-md text-light-on-primary tracking-tight">Traffiq</span>
+          <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
+        </a>
+
+        <nav
+          aria-label="Primary navigation"
+          className="hidden lg:flex items-center gap-1 rounded-full bg-light-surface-container-lowest/15 backdrop-blur-md border border-light-surface-container-lowest/25 px-2 py-1.5"
+        >
+          <a href="#how-it-works" className={NAV_LINK}>How It Works</a>
+          <a href="#corridors" className={NAV_LINK}>Corridors</a>
+          <a href="#optimizer" className={NAV_LINK}>Live Demo</a>
+          <span className="w-px h-4 bg-light-surface-container-lowest/25 mx-1" aria-hidden="true"></span>
+          <button
+            type="button"
+            onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })}
+            aria-label="Jump to project overview"
+            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-light-on-primary hover:bg-light-surface-container-lowest/15 transition-colors duration-state-change"
+          >
+            <Icon name="menu" className="text-[18px]" />
+          </button>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          <a
+            href="#how-it-works"
+            className="hidden sm:inline-flex items-center justify-center rounded-full bg-light-surface-container-lowest/15 backdrop-blur-md border border-light-surface-container-lowest/25 px-5 py-2.5 font-label text-label-lg text-light-on-primary hover:bg-light-surface-container-lowest/25 transition-colors duration-state-change"
+          >
+            For Cities
+          </a>
+          <a
+            href="#optimizer"
+            className="magnetic-cta inline-flex items-center justify-center gap-2 rounded-full bg-dark-primary text-dark-on-primary px-4 sm:px-5 py-2.5 font-label text-label-lg shadow-sm hover:opacity-90 transition-all duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary"
+          >
+            <span>Launch Live Optimizer</span>
+            <span className="w-2 h-2 rounded-full bg-dark-on-primary shrink-0" aria-hidden="true"></span>
+          </a>
+        </div>
+      </header>
+
+      {/* Hero copy */}
+      <main className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-10 my-auto py-12">
+        <div id="heroTextLayer" className="max-w-2xl flex flex-col gap-5 will-change-transform">
+          <p
+            className="font-label text-label-sm uppercase text-light-on-primary/90 tracking-widest hero-line-in"
+            style={{ '--line-delay': '40ms' }}
+          >
+            Adaptive Urban Signal Intelligence
+          </p>
+
+          <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-primary uppercase leading-none text-balance">
+            {HEADLINE_LINES.map((line) => (
+              <span key={line.text} className="block overflow-hidden">
+                <span className="block hero-line-in" style={{ '--line-delay': `${line.delay}ms` }}>
+                  {line.text}
+                </span>
+              </span>
+            ))}
+            <span className="block overflow-hidden -mt-2 md:-mt-3">
+              <span
+                className="block italic lowercase font-normal text-dark-secondary hero-line-in"
+                style={{ letterSpacing: '0px', '--line-delay': '360ms' }}
+              >
+                Without the wait
+              </span>
+            </span>
+          </h1>
+
+          <p
+            className="font-body text-body-lg text-light-on-primary/90 max-w-md text-pretty hero-line-in"
+            style={{ '--line-delay': '440ms' }}
+          >
+            We build signal timing the way cities earn trust. Second by second, with live vision, clearing
+            congestion before it forms.
+          </p>
+        </div>
+      </main>
+
+      {/* Footer bar */}
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-10 pb-8 flex items-center justify-between">
+        <div className="hidden sm:flex items-center gap-2 rounded-full bg-dark-surface/65 backdrop-blur-md border border-light-surface-container-lowest/20 px-3.5 py-1.5">
+          <PulseDot />
+          <span className="font-mono text-mono-md tabular-nums text-light-on-primary">VIDEO STREAM · CORRIDOR 04</span>
+        </div>
+
+        <a
+          href="#how-it-works"
+          aria-label="Scroll to project introduction"
+          className="mx-auto sm:mx-0 inline-flex items-center justify-center w-10 h-10 rounded-full text-light-on-primary/85 hover:text-light-on-primary hover:bg-light-surface-container-lowest/10 transition-colors duration-state-change"
+        >
+          <Icon name="keyboard_arrow_down" className="text-[24px] animate-float-cue" />
+        </a>
+
+        <button
+          type="button"
+          onClick={toggleVideo}
+          className="inline-flex items-center gap-2 rounded-full bg-dark-surface-container border border-dark-outline-variant px-4 py-1.5 font-label text-label-sm uppercase text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change"
+        >
+          <Icon name={isPlaying ? 'pause' : 'play_arrow'} className="text-[16px]" />
+          <span>{isPlaying ? 'Pause Video' : 'Play Video'}</span>
+        </button>
+      </div>
+    </section>
+  )
+}

@@ -1,5 +1,6 @@
-// Time-dependent Dijkstra (edge cost depends on when you reach each signal)
-// and Yen's K-shortest paths for alternative routes.
+// Time-dependent Dijkstra (edge cost depends on when you reach each signal and on
+// time-of-day congestion), penalty-based alternatives, Yen's K-shortest paths, and a
+// signal-blind baseline to show what signal-aware routing saves.
 
 class MinHeap {
   constructor() {
@@ -53,11 +54,15 @@ export class TimeDependentRouter {
   edgeCost(from, to, departureTime, end) {
     const g = this.graph
     const endSignal = g.nodeSignal[end]
-    if (to === end || (endSignal && g.nodeSignal[to] === endSignal)) return g.getEdge(from, to)?.time ?? Infinity
+    if (to === end || (endSignal && g.nodeSignal[to] === endSignal)) {
+      const edge = g.getEdge(from, to)
+      return edge ? g.edgeTime(edge, departureTime) : Infinity
+    }
     return g.getEdgeCost(from, to, departureTime)
   }
 
-  shortestPath(start, end, departureTime, bannedNodes = new Set(), bannedEdges = new Set(), penalty = null) {
+  // ignoreSignals: plan as a signal-unaware navigator would (drive time only).
+  shortestPath(start, end, departureTime, bannedNodes = new Set(), bannedEdges = new Set(), penalty = null, ignoreSignals = false) {
     if (bannedNodes.has(start) || bannedNodes.has(end)) return { path: [], cost: Infinity }
     const n = this.graph.nodes.length
     const dist = new Float64Array(n).fill(Infinity)
@@ -78,7 +83,9 @@ export class TimeDependentRouter {
       }
       for (const { to } of this.graph.getNeighbors(node)) {
         if (done[to] || bannedNodes.has(to) || bannedEdges.has(edgeKey(node, to))) continue
-        let cost = this.edgeCost(node, to, departureTime + d, end)
+        let cost = ignoreSignals
+          ? this.graph.edgeTime(this.graph.getEdge(node, to), departureTime + d)
+          : this.edgeCost(node, to, departureTime + d, end)
         if (cost === Infinity) continue
         if (penalty) cost *= penalty.get(edgeKey(node, to)) || 1
         const nd = d + cost
@@ -166,6 +173,13 @@ export class TimeDependentRouter {
     return this._distinct(ranked, k, maxOverlap)
   }
 
+  // The fastest route by drive time alone, re-costed with real signal waits: what you'd
+  // get from a navigator that doesn't know the signal timings.
+  signalBlindRoute(start, end, departureTime) {
+    const { path } = this.shortestPath(start, end, departureTime, new Set(), new Set(), null, true)
+    return path.length ? { path, cost: this.pathCost(path, departureTime, end) } : null
+  }
+
   _distinct(paths, k, maxOverlap) {
     const kept = [paths[0]]
     const lengthOf = (edges) => [...edges].reduce((s, key) => s + (this.graph.edgeIndex.get(key)?.length || 0), 0)
@@ -192,12 +206,14 @@ export class TimeDependentRouter {
     for (let i = 0; i < path.length - 1; i++) {
       const edge = this.graph.getEdge(path[i], path[i + 1])
       if (!edge) continue
-      const cost = this.edgeCost(path[i], path[i + 1], departureTime + driveTime + waitTime, end)
+      const t = departureTime + driveTime + waitTime
+      const drive = this.graph.edgeTime(edge, t)
+      const cost = this.edgeCost(path[i], path[i + 1], t, end)
       distance += edge.length
-      driveTime += edge.time
-      waitTime += cost - edge.time
+      driveTime += drive
+      waitTime += cost - drive
       const signal = this.graph.signalEntered(path[i], path[i + 1])
-      if (signal && this.graph.nodeSignal[end] !== signal) stops.push({ signal, wait: cost - edge.time })
+      if (signal && this.graph.nodeSignal[end] !== signal) stops.push({ signal, wait: cost - drive, at: t + drive, group: Math.max(edge.group, 0) })
     }
     return { distance, driveTime, waitTime, totalTime: driveTime + waitTime, signals: stops.length, stops }
   }

@@ -157,3 +157,10 @@
 }
 .tq-car .material-symbols-outlined { font-size: 18px; }
 .tq-car.is-waiting { background: #E05252; color: #fff; box-shadow: 0 0 14px rgba(224, 82, 82, 0.9); }
+
+/* Phones: keep the map's zoom buttons above the collapsed bottom sheet. */
+@media (max-width: 639px) {
+  .leaflet-bottom.leaflet-left {
+    bottom: 3.75rem;
+  }
+}

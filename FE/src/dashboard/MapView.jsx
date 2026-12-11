@@ -10,6 +10,17 @@ import { CHANDIGARH_BOUNDS } from '../engine/chandigarh.js'
 //   repaints the signals or re-renders React, and it pauses while a zoom animation runs.
 // - Signals are only restyled when their colour/selection actually changes.
 
+// Map tiles. Defaults to the public OpenStreetMap tiles (darkened with CSS), which are fine
+// for development but not for heavy production traffic. Set VITE_TILE_URL (and
+// VITE_TILE_ATTRIBUTION) to a provider with an API key, e.g. MapTiler or Stadia; set
+// VITE_TILE_DARK=1 if that style is already dark.
+const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+const TILES = {
+  url: import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: import.meta.env.VITE_TILE_ATTRIBUTION || OSM_ATTRIBUTION,
+  dark: import.meta.env.VITE_TILE_DARK === '1',
+}
+
 const STATE_COLOR = { green: '#3FB950', yellow: '#E3A008', red: '#E05252' }
 const ROUTE_COLOR = '#FFB780'
 const KIND_LABEL = { roundabout: 'Roundabout', junction: 'Intersection', crossing: 'Signalised crossing' }
@@ -71,6 +82,7 @@ export default function MapView({
   onEndMove,
   onSignalClick,
   rightInset = 0,
+  bottomInset = 0,
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -78,12 +90,12 @@ export default function MapView({
   const layers = useRef({ signals: new Map(), start: null, end: null, routes: [], car: null })
   const latest = useRef(new Map()) // signal id -> latest snapshot, read by tooltips
   const handlers = useRef({})
-  const inset = useRef(rightInset)
+  const inset = useRef({ right: rightInset, bottom: bottomInset })
   useLayoutEffect(() => {
-    inset.current = rightInset
+    inset.current = { right: rightInset, bottom: bottomInset }
     handlers.current = { onMapClick, onStartMove, onEndMove, onSignalClick }
   })
-  const fitOptions = (maxZoom) => ({ paddingTopLeft: [24, 24], paddingBottomRight: [inset.current + 24, 24], maxZoom })
+  const fitOptions = (maxZoom) => ({ paddingTopLeft: [24, 72], paddingBottomRight: [inset.current.right + 24, inset.current.bottom + 24], maxZoom })
 
   // Create the map once.
   useEffect(() => {
@@ -96,10 +108,10 @@ export default function MapView({
       wheelDebounceTime: 20,
     }).fitBounds(CHANDIGARH_BOUNDS, fitOptions(14))
     L.control.zoom({ position: 'bottomleft' }).addTo(map)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    L.tileLayer(TILES.url, {
+      attribution: TILES.attribution,
       maxZoom: 19,
-      className: 'tq-tiles',
+      className: TILES.dark ? '' : 'tq-tiles',
       keepBuffer: 4,
       updateWhenZooming: false,
     }).addTo(map)

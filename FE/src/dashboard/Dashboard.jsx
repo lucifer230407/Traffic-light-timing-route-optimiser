@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon, PulseDot } from '../components/Shared.jsx'
 import NETWORK from '../engine/chandigarh.js'
 import { SignalNetwork } from '../engine/network.js'
@@ -28,25 +28,127 @@ const SYNC_LABEL = {
   offline: { text: 'API offline · working locally', tone: 'text-dark-error' },
 }
 
-// Snap both points to the nearest junction on Chandigarh's main road network, then find
-// the fastest route for "leave now" plus two genuinely different alternatives.
-function computeRoutes(network, router, start, end) {
+const EMPTY_PLAN = { routes: [], baseline: null, error: '', snap: null }
+
+// Snap both points onto the nearest main road, then find the fastest route for the chosen
+// departure time, two genuinely different alternatives, and what a signal-blind navigator
+// would have picked.
+function computeRoutes(network, router, start, end, departAt) {
   const graph = network.graph
-  const from = graph.findNearestNode(start.lat, start.lon)
-  const to = graph.findNearestNode(end.lat, end.lon)
-  if (from === to) return { routes: [], error: 'Start and destination snap to the same junction. Pick points further apart.' }
-  const departure = network.now()
+  const { start: from, end: to, startSnap, endSnap } = graph.setTripEndpoints(start, end)
+  const departure = departAt ?? Date.now() / 1000
   const found = router.alternativeRoutes(from, to, departure, 3)
-  if (!found.length) return { routes: [], error: 'No route available. A signal held on red may be blocking every path.' }
-  return {
-    error: '',
-    routes: found.map(({ path }) => ({
-      path,
-      departure,
-      coords: router.pathCoords(path),
-      details: router.routeDetails(path, departure),
-    })),
+  if (!found.length) return { ...EMPTY_PLAN, error: 'No route available. A signal held on red may be blocking every path.' }
+  const routes = found.map(({ path }) => ({
+    path,
+    departure,
+    coords: router.pathCoords(path),
+    details: router.routeDetails(path, departure),
+  }))
+  const blind = router.signalBlindRoute(from, to, departure)
+  const baseline = blind && {
+    sameAsOptimal: blind.path.join(',') === found[0].path.join(','),
+    details: router.routeDetails(blind.path, departure),
   }
+  return { routes, baseline, error: '', snap: { start: startSnap.distance, end: endSnap.distance } }
+}
+
+// Trip in the address bar: ?from=lat,lon&to=lat,lon[&at=epoch][&trip=preset]
+const fmtPoint = (p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`
+function parsePoint(text) {
+  const [lat, lon] = (text || '').split(',').map(Number)
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null
+}
+function tripFromUrl() {
+  const q = new URLSearchParams(window.location.search)
+  const preset = PRESETS.find((p) => p.id === q.get('trip'))
+  const at = Number(q.get('at'))
+  if (preset) return { start: preset.start, end: preset.end, preset: preset.id, departAt: at > 0 ? at : null }
+  const start = parsePoint(q.get('from'))
+  const end = parsePoint(q.get('to'))
+  return start && end ? { start, end, preset: '', departAt: at > 0 ? at : null } : null
+}
+function writeTripUrl(start, end, preset, departAt) {
+  const q = new URLSearchParams()
+  if (preset) q.set('trip', preset)
+  else if (start && end) {
+    q.set('from', fmtPoint(start))
+    q.set('to', fmtPoint(end))
+  }
+  if (departAt && (preset || (start && end))) q.set('at', String(Math.round(departAt)))
+  const search = q.toString()
+  const url = `${window.location.pathname}${search ? `?${search}` : ''}`
+  if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, '', url)
+}
+
+function SignalSearch({ signals, onPick }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const q = query.trim().toLowerCase()
+  const matches = q ? signals.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 8) : []
+  const pick = (s) => {
+    onPick(s.id)
+    setQuery(s.name)
+    setOpen(false)
+  }
+  return (
+    <div className="absolute top-4 left-4 z-20 w-[min(22rem,calc(100%-2rem))]">
+      <div className="relative">
+        <Icon name="search" className="pointer-events-none absolute z-10 left-3 top-1/2 -translate-y-1/2 text-[18px] text-dark-on-surface-variant" />
+        <input
+          type="search"
+          role="combobox"
+          aria-label="Find a junction on the map"
+          aria-expanded={open && matches.length > 0}
+          aria-controls="signal-search-results"
+          aria-activedescendant={open && matches[active] ? `signal-opt-${matches[active].id}` : undefined}
+          value={query}
+          placeholder="Find a junction, road or sector…"
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setActive(0)
+            setOpen(true)
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (!matches.length) return
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              setActive((i) => (i + 1) % matches.length)
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              setActive((i) => (i - 1 + matches.length) % matches.length)
+            } else if (e.key === 'Enter') pick(matches[active])
+            else if (e.key === 'Escape') setOpen(false)
+          }}
+          className="w-full rounded-full bg-dark-surface-container/95 backdrop-blur border border-dark-outline-variant text-dark-on-surface placeholder:text-dark-on-surface-variant/70 pl-9 pr-3 py-2.5 font-body text-[14px] shadow-lg focus:border-dark-primary focus:ring-dark-primary"
+        />
+      </div>
+      {open && matches.length > 0 && (
+        <ul id="signal-search-results" role="listbox" className="mt-2 rounded-lg bg-dark-surface-container border border-dark-outline-variant shadow-xl overflow-hidden">
+          {matches.map((s, i) => (
+            <li
+              key={s.id}
+              id={`signal-opt-${s.id}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                pick(s)
+              }}
+              onMouseEnter={() => setActive(i)}
+              className={`px-3 py-2 cursor-pointer font-body text-[14px] flex items-center gap-2 ${i === active ? 'bg-dark-surface-container-high text-dark-on-surface' : 'text-dark-on-surface-variant'}`}
+            >
+              <Icon name={s.kind === 'roundabout' ? 'roundabout_right' : 'traffic'} className="text-[16px] text-dark-primary" />
+              <span className="truncate">{s.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }
 
 export default function Dashboard() {
@@ -61,11 +163,14 @@ export default function Dashboard() {
   const [sync, setSync] = useState(() => (session.user() ? 'loading' : 'guest'))
   const [dirty, setDirty] = useState(0)
 
-  const [start, setStart] = useState(null)
-  const [end, setEnd] = useState(null)
-  const [preset, setPreset] = useState('')
-  const [routes, setRoutes] = useState([])
-  const [routeError, setRouteError] = useState('')
+  const [initialTrip] = useState(tripFromUrl)
+  const [start, setStart] = useState(initialTrip?.start ?? null)
+  const [end, setEnd] = useState(initialTrip?.end ?? null)
+  const [preset, setPreset] = useState(initialTrip?.preset ?? '')
+  const [departAt, setDepartAt] = useState(initialTrip?.departAt ?? null) // null = leave now
+  const [plan, setPlan] = useState(EMPTY_PLAN)
+  const { routes, baseline, error: routeError } = plan
+  const [notice, setNotice] = useState('')
   const [selectedRoute, setSelectedRoute] = useState(0)
   const [selectedSignal, setSelectedSignal] = useState(null)
   const [focus, setFocus] = useState(null)
@@ -84,15 +189,37 @@ export default function Dashboard() {
   }, [playback.clock, refresh])
 
   const findRoute = useCallback(
-    (s = start, e = end) => {
+    (s = start, e = end, at = departAt) => {
       if (!s || !e) return
-      const result = computeRoutes(network, router, s, e)
-      setRoutes(result.routes)
-      setRouteError(result.error)
+      setPlan(computeRoutes(network, router, s, e, at))
       setSelectedRoute(0)
     },
-    [network, router, start, end],
+    [network, router, start, end, departAt],
   )
+
+  // Plan the trip from a shared link once, on first load.
+  const loadedTrip = useRef(false)
+  useEffect(() => {
+    if (loadedTrip.current || !initialTrip) return
+    loadedTrip.current = true
+    findRoute(initialTrip.start, initialTrip.end, initialTrip.departAt)
+  }, [initialTrip, findRoute])
+
+  useEffect(() => {
+    writeTripUrl(start, end, preset, departAt)
+  }, [start, end, preset, departAt])
+
+  useEffect(() => {
+    if (!notice) return
+    const id = setTimeout(() => setNotice(''), 4000)
+    return () => clearTimeout(id)
+  }, [notice])
+
+  // Re-plan the current trip from async callbacks (e.g. after a saved plan loads).
+  const replan = useRef(() => {})
+  useLayoutEffect(() => {
+    replan.current = () => start && end && findRoute()
+  })
 
   // Load the signed-in operator's saved plan from CE-2.
   const loadPlan = useCallback(async () => {
@@ -103,6 +230,7 @@ export default function Dashboard() {
       const { signals } = await api.loadSignals()
       network.applyFromApi(signals)
       refresh()
+      replan.current()
       setSync('saved')
     } catch (err) {
       if (err.status === 401) {
@@ -173,8 +301,28 @@ export default function Dashboard() {
     setStart(null)
     setEnd(null)
     setPreset('')
-    setRoutes([])
-    setRouteError('')
+    setPlan(EMPTY_PLAN)
+  }
+
+  function changeDeparture(at) {
+    setDepartAt(at)
+    if (start && end) findRoute(start, end, at)
+  }
+
+  function optimizeCorridor() {
+    if (!activeRoute) return
+    const changed = network.optimizeCorridor(activeRoute.path, activeRoute.departure)
+    setNotice(changed.length ? `Retimed ${changed.length} signals so this trip meets green at each one.` : 'No signals on this route can be retimed.')
+    afterSignalChange()
+  }
+
+  async function shareTrip() {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setNotice('Link to this trip copied.')
+    } catch {
+      setNotice(window.location.href)
+    }
   }
 
   function swapTrip() {
@@ -285,10 +433,13 @@ export default function Dashboard() {
           }}
           onSignalClick={selectSignal}
           rightInset={panelOpen && window.innerWidth >= 640 ? 400 : 0}
+          bottomInset={panelOpen && window.innerWidth < 640 ? Math.round(window.innerHeight * 0.6) : 60}
         />
 
+        <SignalSearch signals={network.graph.signals} onPick={selectSignal} />
+
         {hint && (
-          <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-10 rounded-full bg-dark-surface-container/90 backdrop-blur border border-dark-outline-variant px-4 py-2 font-label text-label-lg text-dark-on-surface shadow-lg flex items-center gap-2">
+          <div className="pointer-events-none absolute top-20 sm:top-4 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap rounded-full bg-dark-surface-container/90 backdrop-blur border border-dark-outline-variant px-4 py-2 font-label text-label-lg text-dark-on-surface shadow-lg flex items-center gap-2">
             <Icon name="ads_click" className="text-[18px] text-dark-primary" />
             {hint}
           </div>
@@ -303,9 +454,10 @@ export default function Dashboard() {
           <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 bg-dark-primary" />Route</span>
         </div>
 
+        {/* Side panel on desktop, bottom sheet on phones (collapses to its tab bar). */}
         <aside
-          className={`absolute top-0 right-0 bottom-0 z-10 w-full sm:w-[400px] flex flex-col bg-dark-surface-container-lowest/95 backdrop-blur border-l border-dark-outline-variant/50 transition-transform duration-surface-enter ease-surface-enter ${
-            panelOpen ? 'translate-x-0' : 'translate-x-full'
+          className={`absolute z-10 flex flex-col bg-dark-surface-container-lowest/95 backdrop-blur border-dark-outline-variant/50 transition-transform duration-surface-enter ease-surface-enter inset-x-0 bottom-0 h-[60%] rounded-t-xl border-t sm:inset-x-auto sm:top-0 sm:right-0 sm:h-auto sm:w-[400px] sm:rounded-none sm:border-t-0 sm:border-l ${
+            panelOpen ? 'translate-y-0 sm:translate-x-0' : 'translate-y-[calc(100%-3.75rem)] sm:translate-y-0 sm:translate-x-full'
           }`}
           aria-label="Optimizer controls"
         >
@@ -314,19 +466,31 @@ export default function Dashboard() {
             onClick={() => setPanelOpen((o) => !o)}
             aria-label={panelOpen ? 'Hide control panel' : 'Show control panel'}
             aria-expanded={panelOpen}
-            className="absolute top-4 -left-10 w-10 h-10 grid place-items-center rounded-l-md bg-dark-surface-container-lowest border border-r-0 border-dark-outline-variant/50 text-dark-on-surface hover:text-dark-primary"
+            className="hidden sm:grid absolute top-4 -left-10 w-10 h-10 place-items-center rounded-l-md bg-dark-surface-container-lowest border border-r-0 border-dark-outline-variant/50 text-dark-on-surface hover:text-dark-primary"
           >
             <Icon name={panelOpen ? 'chevron_right' : 'chevron_left'} />
           </button>
 
-          <nav className="flex gap-1 p-2 border-b border-dark-outline-variant/50" role="tablist">
+          <nav className="flex items-center gap-1 p-2 border-b border-dark-outline-variant/50" role="tablist">
+            <button
+              type="button"
+              onClick={() => setPanelOpen((o) => !o)}
+              aria-label={panelOpen ? 'Collapse control panel' : 'Expand control panel'}
+              aria-expanded={panelOpen}
+              className="sm:hidden w-9 h-9 grid place-items-center rounded-full text-dark-on-surface-variant"
+            >
+              <Icon name={panelOpen ? 'expand_more' : 'expand_less'} />
+            </button>
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => {
+                  setTab(t.id)
+                  setPanelOpen(true)
+                }}
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-full py-2 font-label text-label-lg transition-colors ${
                   tab === t.id ? 'bg-dark-surface-container-high text-dark-primary' : 'text-dark-on-surface-variant hover:text-dark-on-surface'
                 }`}
@@ -348,9 +512,16 @@ export default function Dashboard() {
                 onSwap={swapTrip}
                 onClear={clearTrip}
                 routes={routes}
+                baseline={baseline}
+                snap={plan.snap}
                 selectedRoute={selectedRoute}
                 onSelectRoute={setSelectedRoute}
                 routeError={routeError}
+                departAt={departAt}
+                onDeparture={changeDeparture}
+                onOptimize={optimizeCorridor}
+                onShare={shareTrip}
+                notice={notice}
                 playback={playback}
                 signalName={(id) => network.graph.signalById.get(id)?.name}
               />
@@ -385,7 +556,7 @@ export default function Dashboard() {
                 <button type="button" className="text-dark-primary underline underline-offset-2" onClick={() => setAuth({ open: true, mode: 'login' })}>
                   Log in
                 </button>{' '}
-                to save signal timings, overrides and positions to your account.
+                to save signal timings and overrides to your account.
               </p>
             )}
           </div>

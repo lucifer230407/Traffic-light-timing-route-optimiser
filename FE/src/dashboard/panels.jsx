@@ -20,9 +20,110 @@ function LocationRow({ badge, badgeClass, title, point, placeholder }) {
   )
 }
 
+// datetime-local wants local "YYYY-MM-DDTHH:mm".
+function toLocalInput(epoch) {
+  const d = new Date(epoch * 1000)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const QUICK_TIMES = [
+  { label: '8:30 am', h: 8, m: 30 },
+  { label: '1:00 pm', h: 13, m: 0 },
+  { label: '6:30 pm', h: 18, m: 30 },
+  { label: '11:00 pm', h: 23, m: 0 },
+]
+
+function nextAt(h, m) {
+  const d = new Date()
+  d.setHours(h, m, 0, 0)
+  if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1)
+  return d.getTime() / 1000
+}
+
+function DeparturePicker({ departAt, onChange }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="font-label text-[11px] uppercase tracking-wider text-dark-on-surface-variant">Departure</span>
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          aria-pressed={departAt == null}
+          className={`rounded-full px-3 py-1 font-label text-[12px] border ${departAt == null ? 'bg-dark-primary text-dark-on-primary border-transparent' : 'border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface'}`}
+        >
+          Leave now
+        </button>
+        {QUICK_TIMES.map((q) => (
+          <button
+            key={q.label}
+            type="button"
+            onClick={() => onChange(nextAt(q.h, q.m))}
+            className="rounded-full px-3 py-1 font-label text-[12px] border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface"
+          >
+            {q.label}
+          </button>
+        ))}
+      </div>
+      <input
+        type="datetime-local"
+        aria-label="Departure date and time"
+        value={departAt == null ? '' : toLocalInput(departAt)}
+        onChange={(e) => onChange(e.target.value ? new Date(e.target.value).getTime() / 1000 : null)}
+        className="rounded-md bg-dark-surface-container-low border border-dark-outline-variant text-dark-on-surface font-mono text-[13px] py-1.5 [color-scheme:dark] focus:border-dark-primary focus:ring-dark-primary"
+      />
+    </div>
+  )
+}
+
+function BaselineCard({ baseline, optimal }) {
+  if (!baseline) return null
+  const saved = baseline.details.totalTime - optimal.details.totalTime
+  if (baseline.sameAsOptimal || saved < 1) {
+    return (
+      <p className="rounded-md border border-dark-outline-variant/40 bg-dark-surface-container-low px-3 py-2 font-body text-[13px] text-dark-on-surface-variant">
+        A navigator that ignores signal timings would pick the same route on this trip.
+      </p>
+    )
+  }
+  return (
+    <div className="rounded-md border border-[#3FB950]/30 bg-[#3FB950]/10 px-3 py-2.5 flex flex-col gap-1">
+      <div className="font-label text-[13px] text-[#9BE3A6] flex items-center gap-1.5">
+        <Icon name="savings" className="text-[18px]" />
+        Saves {formatSeconds(saved)} vs a signal-blind navigator
+      </div>
+      <div className="font-mono text-[12px] text-dark-on-surface-variant tabular-nums">
+        Its pick: {formatSeconds(baseline.details.totalTime)} · {(baseline.details.distance / 1000).toFixed(2)} km · wait{' '}
+        {formatSeconds(baseline.details.waitTime)} at {baseline.details.stops.filter((x) => x.wait > 0).length} reds
+      </div>
+    </div>
+  )
+}
+
 const clockText = (t) => (t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
 
-export function RoutePanel({ start, end, preset, onPreset, onFind, onSwap, onClear, routes, selectedRoute, onSelectRoute, routeError, playback, signalName }) {
+export function RoutePanel({
+  start,
+  end,
+  preset,
+  onPreset,
+  onFind,
+  onSwap,
+  onClear,
+  routes,
+  baseline,
+  snap,
+  selectedRoute,
+  onSelectRoute,
+  routeError,
+  departAt,
+  onDeparture,
+  onOptimize,
+  onShare,
+  notice,
+  playback,
+  signalName,
+}) {
   const optimal = routes[0]
   const pb = playback
   const statusText = {
@@ -56,6 +157,7 @@ export function RoutePanel({ start, end, preset, onPreset, onFind, onSwap, onCle
         </label>
         <LocationRow badge="S" badgeClass="bg-[#3FB950] text-[#0F0E0D]" title="Start" point={start} placeholder="Click the map or pick a preset" />
         <LocationRow badge="E" badgeClass="bg-dark-primary text-dark-on-primary" title="Destination" point={end} placeholder="Click the map again" />
+        <DeparturePicker departAt={departAt} onChange={onDeparture} />
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" icon="route" onClick={onFind} disabled={!start || !end} className="flex-1">
             Find optimal route
@@ -64,6 +166,13 @@ export function RoutePanel({ start, end, preset, onPreset, onFind, onSwap, onCle
           <Button icon="restart_alt" onClick={onClear} aria-label="Clear selection" />
         </div>
         {routeError && <p className="text-[13px] text-dark-error">{routeError}</p>}
+        {snap && Math.max(snap.start, snap.end) > 250 && (
+          <p className="font-body text-[12px] text-dark-on-surface-variant">
+            The map covers main roads only: {snap.start > 250 ? `start is ${Math.round(snap.start)} m` : ''}
+            {snap.start > 250 && snap.end > 250 ? ' and ' : ''}
+            {snap.end > 250 ? `destination is ${Math.round(snap.end)} m` : ''} from the nearest one (dashed line).
+          </p>
+        )}
       </Panel>
 
       {routes.length > 0 && (
@@ -110,9 +219,25 @@ export function RoutePanel({ start, end, preset, onPreset, onFind, onSwap, onCle
               )
             })}
           </ul>
+          <BaselineCard baseline={baseline} optimal={optimal} />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" icon="auto_fix_high" onClick={onOptimize} className="flex-1">
+              Optimize signals for this route
+            </Button>
+            <Button size="sm" icon="share" onClick={onShare}>
+              Share
+            </Button>
+          </div>
+          {notice && (
+            <p role="status" className="font-body text-[12px] text-dark-primary break-all">
+              {notice}
+            </p>
+          )}
           <p className="font-body text-[12px] text-dark-on-surface-variant">
-            Leaving now. Each signal's wait uses its phase at your predicted arrival; alternatives come from re-routing with the
-            optimal route's roads penalised.
+            {departAt == null ? 'Leaving now' : `Leaving ${new Date(departAt * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`}.
+            Drive times include rush-hour slowdown, and each signal's wait uses its phase when you'd reach it. Alternatives come
+            from re-routing with the optimal route's roads penalised. Optimizing retimes the signals along the selected route
+            (a corridor green wave).
           </p>
         </Panel>
       )}
@@ -163,8 +288,9 @@ export function RoutePanel({ start, end, preset, onPreset, onFind, onSwap, onCle
   )
 }
 
-const FILTERS = ['all', 'green', 'yellow', 'red', 'manual', 'roundabout', 'osm']
-const FILTER_LABEL = { osm: 'OSM-mapped' }
+const FILTERS = ['all', 'green', 'yellow', 'red', 'manual', 'changed', 'roundabout', 'osm']
+const FILTER_LABEL = { osm: 'OSM-mapped', changed: 'Retimed' }
+const STATE_ABBR = { green: 'GRN', yellow: 'YEL', red: 'RED' }
 const LIST_LIMIT = 150
 
 function TimingField({ label, value, onChange, max }) {
@@ -187,9 +313,9 @@ function SignalControl({ light, onClose, onForce, onTiming, onAuto }) {
   const [timing, setTiming] = useState({ green: light.greenTime, yellow: light.yellowTime, red: light.redTime })
   const parsed = Object.fromEntries(Object.entries(timing).map(([k, v]) => [k, Number(v)]))
   const valid =
-    Number.isInteger(parsed.green) && parsed.green >= 1 && parsed.green <= 120 &&
+    Number.isInteger(parsed.green) && parsed.green >= 1 && parsed.green <= 180 &&
     Number.isInteger(parsed.yellow) && parsed.yellow >= 1 && parsed.yellow <= 30 &&
-    Number.isInteger(parsed.red) && parsed.red >= 1 && parsed.red <= 120
+    Number.isInteger(parsed.red) && parsed.red > parsed.yellow && parsed.red <= 180
 
   const forceBtn = (state, label) => (
     <button
@@ -231,9 +357,9 @@ function SignalControl({ light, onClose, onForce, onTiming, onAuto }) {
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <TimingField label="Green s" value={timing.green} max={120} onChange={(v) => setTiming((t) => ({ ...t, green: v }))} />
+        <TimingField label="Green s" value={timing.green} max={180} onChange={(v) => setTiming((t) => ({ ...t, green: v }))} />
         <TimingField label="Yellow s" value={timing.yellow} max={30} onChange={(v) => setTiming((t) => ({ ...t, yellow: v }))} />
-        <TimingField label="Red s" value={timing.red} max={120} onChange={(v) => setTiming((t) => ({ ...t, red: v }))} />
+        <TimingField label="Red s" value={timing.red} max={180} onChange={(v) => setTiming((t) => ({ ...t, red: v }))} />
       </div>
       <div className="flex gap-2">
         <Button variant="primary" size="sm" icon="save" disabled={!valid} onClick={() => onTiming(parsed)} className="flex-1">
@@ -243,7 +369,11 @@ function SignalControl({ light, onClose, onForce, onTiming, onAuto }) {
           Back to auto
         </Button>
       </div>
-      {!valid && <p className="text-[12px] text-dark-error">Green and red: 1–120 s. Yellow: 1–30 s. Whole seconds only.</p>}
+      {!valid && <p className="text-[12px] text-dark-error">Green: 1–180 s. Yellow: 1–30 s. Red: longer than yellow, up to 180 s. Whole seconds only.</p>}
+      <p className="font-body text-[12px] text-dark-on-surface-variant">
+        Two-phase signal: times are for the main road. Its red is the cross road's green plus yellow. Cross road is{' '}
+        <span className={STATE_TEXT[light.crossState]}>{light.crossState}</span> now.
+      </p>
     </Panel>
   )
 }
@@ -256,6 +386,7 @@ export function SignalsPanel({ lights, selectedId, onSelect, onForce, onTiming, 
   const visible = lights.filter((l) => {
     if (q && !l.name.toLowerCase().includes(q) && !l.id.includes(q)) return false
     if (filter === 'manual') return l.isManual
+    if (filter === 'changed') return l.changed
     if (filter === 'roundabout') return l.kind === 'roundabout'
     if (filter === 'osm') return l.osm
     return filter === 'all' || l.state === filter
@@ -287,14 +418,15 @@ export function SignalsPanel({ lights, selectedId, onSelect, onForce, onTiming, 
           </Button>
         </div>
         <p className="font-body text-[12px] text-dark-on-surface-variant">
-          Green wave times every signal so traffic heading out from Sector 17 keeps meeting greens. Signals sit at the real
-          intersections mapped in OpenStreetMap.
+          Each intersection runs a two-phase plan sized to its roads: 120 s cycles where major roads meet, 90 s elsewhere,
+          with the larger road getting more green. Green wave times every signal so traffic heading out from Sector 17 keeps
+          meeting greens.
         </p>
       </Panel>
 
       <Panel title={`Live signals · ${visible.length}/${lights.length}`} icon="traffic">
         <div className="relative">
-          <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-dark-on-surface-variant" />
+          <Icon name="search" className="pointer-events-none absolute z-10 left-3 top-1/2 -translate-y-1/2 text-[18px] text-dark-on-surface-variant" />
           <input
             type="search"
             value={query}
@@ -339,7 +471,7 @@ export function SignalsPanel({ lights, selectedId, onSelect, onForce, onTiming, 
                   )}
                 </span>
                 <span className={`font-mono text-[12px] tabular-nums ${STATE_TEXT[l.state]}`}>
-                  {l.isManual ? 'HOLD' : `${l.timeRemaining}s`}
+                  {STATE_ABBR[l.state]} {l.isManual ? 'HOLD' : `${l.timeRemaining}s`}
                 </span>
               </button>
             </li>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Trip } from '../engine/trip.js'
 
 const SIGNAL_TICK_MS = 1000
 const PLAYBACK_TICK_MS = 100
-const STOP_LINE_M = 12
 
 // Signal states and traffic counts once a second. Traffic itself is animated by the map
 // (MapView) on its own canvas, so it never re-renders React.
@@ -22,19 +22,6 @@ export function useLiveNetwork(network) {
   return { ...frame, refresh }
 }
 
-function buildSegments(graph, path) {
-  const end = path[path.length - 1]
-  const endSignal = graph.nodeSignal[end]
-  const segs = []
-  for (let i = 0; i < path.length - 1; i++) {
-    const edge = graph.getEdge(path[i], path[i + 1])
-    const signal = graph.signalEntered(path[i], path[i + 1])
-    const queue = signal && signal !== endSignal ? signal : null
-    segs.push({ edge, signal: queue, stopAt: queue ? Math.max(0, 1 - STOP_LINE_M / Math.max(edge.length, 1)) : 1 })
-  }
-  return segs
-}
-
 const IDLE = { position: null, running: false, status: 'idle', step: 0, elapsed: 0, waited: 0, waitingAt: null, clock: null }
 
 // Drives one car along the chosen route on a simulation clock that starts at the route's
@@ -43,29 +30,26 @@ const IDLE = { position: null, running: false, status: 'idle', step: 0, elapsed:
 export function usePlayback(network, route) {
   const [speed, setSpeed] = useState(10)
   const [view, setView] = useState(IDLE)
-  const sim = useRef(null)
+  const sim = useRef(null) // { trip, started, timer }
   const speedRef = useRef(speed)
   useEffect(() => {
     speedRef.current = speed
   }, [speed])
 
-  const publish = useCallback(
-    (s, running) => {
-      const seg = s.segs[s.i]
-      const [lat, lon] = network.graph.pointAlong(seg.edge, s.progress)
-      setView({
-        position: { lat, lon, waiting: Boolean(s.waitingAt) },
-        running,
-        status: s.done ? 'arrived' : s.waitingAt ? 'waiting' : running ? 'driving' : s.started ? 'paused' : 'ready',
-        step: s.i,
-        elapsed: s.t,
-        waited: s.waited,
-        waitingAt: s.waitingAt,
-        clock: s.started ? s.departure + s.t : null,
-      })
-    },
-    [network],
-  )
+  const publish = useCallback((s, running) => {
+    const { trip } = s
+    const [lat, lon] = trip.position()
+    setView({
+      position: { lat, lon, waiting: Boolean(trip.waitingAt) },
+      running,
+      status: trip.done ? 'arrived' : trip.waitingAt ? 'waiting' : running ? 'driving' : s.started ? 'paused' : 'ready',
+      step: trip.i,
+      elapsed: trip.t,
+      waited: trip.waited,
+      waitingAt: trip.waitingAt,
+      clock: s.started ? trip.clock : null,
+    })
+  }, [])
 
   const stopTimer = () => {
     clearInterval(sim.current?.timer)
@@ -80,8 +64,7 @@ export function usePlayback(network, route) {
       setView(IDLE)
       return
     }
-    const segs = buildSegments(network.graph, route.path)
-    sim.current = { segs, departure: route.departure, i: 0, progress: 0, t: 0, waited: 0, cleared: false, waitingAt: null, done: false, started: false, timer: null }
+    sim.current = { trip: new Trip(network, route.path, route.departure), started: false, timer: null }
     publish(sim.current, false)
   }, [network, route, publish])
 
@@ -99,57 +82,18 @@ export function usePlayback(network, route) {
     publish(sim.current, false)
   }, [publish])
 
-  const advance = useCallback(
-    (s, dt) => {
-      while (dt > 1e-9 && !s.done) {
-        const seg = s.segs[s.i]
-        const time = Math.max(seg.edge.time, 0.1)
-        if (seg.signal && !s.cleared && s.progress >= seg.stopAt) {
-          // At the stop line: go only if the light is green when we'd reach the junction.
-          const arrival = s.departure + s.t + (1 - seg.stopAt) * time
-          if (network.stateOf(seg.signal, arrival) === 'green') {
-            s.cleared = true
-            s.waitingAt = null
-          } else {
-            s.waitingAt = seg.signal
-            s.t += dt
-            s.waited += dt
-            return
-          }
-        }
-        const target = seg.signal && !s.cleared ? seg.stopAt : 1
-        const needed = (target - s.progress) * time
-        const step = Math.min(dt, needed)
-        s.progress += step / time
-        s.t += step
-        dt -= step
-        if (s.progress >= 1 - 1e-9) {
-          if (s.i === s.segs.length - 1) {
-            s.progress = 1
-            s.done = true
-          } else {
-            s.i += 1
-            s.progress = 0
-            s.cleared = false
-          }
-        }
-      }
-    },
-    [network],
-  )
-
   const play = useCallback(() => {
     const s = sim.current
     if (!s || s.timer) return
-    if (s.done) {
+    if (s.trip.done) {
       reset()
       return
     }
     s.started = true
     s.timer = setInterval(() => {
-      advance(s, (PLAYBACK_TICK_MS / 1000) * speedRef.current)
-      network.setClock(s.departure + s.t)
-      if (s.done) {
+      s.trip.advance((PLAYBACK_TICK_MS / 1000) * speedRef.current)
+      network.setClock(s.trip.clock)
+      if (s.trip.done) {
         stopTimer()
         network.setClock(null)
         publish(s, false)
@@ -157,9 +101,9 @@ export function usePlayback(network, route) {
       }
       publish(s, true)
     }, PLAYBACK_TICK_MS)
-    network.setClock(s.departure + s.t)
+    network.setClock(s.trip.clock)
     publish(s, true)
-  }, [advance, network, publish, reset])
+  }, [network, publish, reset])
 
   return { ...view, speed, setSpeed, play, pause, reset, totalSteps: route ? route.path.length - 1 : 0 }
 }

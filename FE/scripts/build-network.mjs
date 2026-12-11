@@ -38,6 +38,8 @@ out tags center;`
 const SPEED = { motorway: 60, trunk: 45, primary: 40, secondary: 35, tertiary: 30, unclassified: 25 }
 const LINK_SPEED = 25
 const ROUNDABOUT_SPEED = 20
+// Road classes stored per edge (index into this list); lower = more important.
+const CLASSES = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'link', 'roundabout']
 const CLUSTER_RADIUS_M = 40 // junction nodes closer than this belong to one intersection
 const SIGNAL_SNAP_M = 60 // OSM signal nodes within this of an intersection mark it as mapped
 
@@ -187,8 +189,8 @@ function build(osm, placesOsm) {
     const roundabout = t.junction === 'roundabout' || t.junction === 'circular'
     if (roundabout) roundaboutWays.push(w)
     const oneway = roundabout || ['yes', 'true', '1'].includes(t.oneway) ? 1 : t.oneway === '-1' ? -1 : 0
-    const cls = t.highway.replace('_link', '')
-    const kmh = roundabout ? ROUNDABOUT_SPEED : t.highway.endsWith('_link') ? LINK_SPEED : SPEED[cls] || 25
+    const base = t.highway.replace('_link', '')
+    const kmh = roundabout ? ROUNDABOUT_SPEED : t.highway.endsWith('_link') ? LINK_SPEED : SPEED[base] || 25
     let seg = [w.nodes[0]]
     for (let i = 1; i < w.nodes.length; i++) {
       seg.push(w.nodes[i])
@@ -196,7 +198,9 @@ function build(osm, placesOsm) {
       const coords = seg.map((id) => [nodes.get(id).lat, nodes.get(id).lon])
       let length = 0
       for (let k = 1; k < coords.length; k++) length += haversine(coords[k - 1], coords[k])
-      const edge = { length, time: length / (kmh / 3.6), name: nameId(t.name), link: t.highway.endsWith('_link'), coords }
+      const link = t.highway.endsWith('_link')
+      const cls = roundabout ? 6 : link ? 5 : Math.max(0, CLASSES.indexOf(base === 'motorway' ? 'trunk' : base))
+      const edge = { length, time: length / (kmh / 3.6), name: nameId(t.name), link, cls, coords }
       const a = seg[0]
       const b = seg[seg.length - 1]
       if (oneway >= 0) addEdge(a, b, edge)
@@ -338,10 +342,54 @@ function build(osm, placesOsm) {
     if (n > 1) s.name = `${s.name} (${n})`
   }
 
+  // 6. Two-phase signals: split each intersection's approaches into a main-road group (0)
+  // and a cross-road group (1) by direction. The axis is the most important approach road;
+  // approaches within 45° of it (either way) share its phase.
+  const bearing = (a, b) => {
+    const toRad = Math.PI / 180
+    const y = Math.sin((b[1] - a[1]) * toRad) * Math.cos(b[0] * toRad)
+    const x = Math.cos(a[0] * toRad) * Math.sin(b[0] * toRad) - Math.sin(a[0] * toRad) * Math.cos(b[0] * toRad) * Math.cos((b[1] - a[1]) * toRad)
+    return (Math.atan2(y, x) * 180) / Math.PI
+  }
+  const axisDiff = (a, b) => {
+    const d = Math.abs((((a - b) % 180) + 180) % 180)
+    return Math.min(d, 180 - d)
+  }
+  const memberOf = new Map()
+  for (const sig of signals) for (const n of sig.nodes) memberOf.set(ids[n], sig)
+  const approaches = new Map() // signal id -> [{from, to, cls, bearing}]
+  for (const [from, list] of out) {
+    for (const e of list) {
+      const sig = memberOf.get(e.to)
+      if (!sig || memberOf.get(from) === sig) continue
+      const c = e.coords
+      const b = bearing(c[Math.max(0, c.length - 2)], c[c.length - 1])
+      if (!approaches.has(sig.id)) approaches.set(sig.id, [])
+      approaches.get(sig.id).push({ key: `${from}>${e.to}`, cls: e.cls === 5 ? 4.5 : e.cls === 6 ? 3 : e.cls, bearing: b })
+    }
+  }
+  const approachGroup = new Map()
+  for (const sig of signals) {
+    const list = approaches.get(sig.id) || []
+    if (!list.length) {
+      sig.ranks = [3, -1]
+      continue
+    }
+    const axis = [...list].sort((a, b) => a.cls - b.cls)[0].bearing
+    const best = [Infinity, Infinity]
+    for (const a of list) {
+      const g = sig.kind === 'crossing' || axisDiff(a.bearing, axis) <= 45 ? 0 : 1
+      approachGroup.set(a.key, g)
+      best[g] = Math.min(best[g], a.cls)
+    }
+    sig.ranks = best.map((r) => (Number.isFinite(r) ? r : -1))
+  }
+
   const edges = []
   for (const [from, list] of out) {
     for (const e of list) {
-      edges.push([index.get(from), index.get(e.to), Math.round(e.length), Math.round(e.time * 10) / 10, e.name, encodePolyline(e.coords)])
+      const group = approachGroup.get(`${from}>${e.to}`) ?? -1
+      edges.push([index.get(from), index.get(e.to), Math.round(e.length), Math.round(e.time * 10) / 10, e.name, encodePolyline(e.coords), e.cls, group])
     }
   }
   const lats = ids.map((id) => nodes.get(id).lat)
@@ -360,6 +408,7 @@ function build(osm, placesOsm) {
         osmMappedSignals: signals.filter((s) => s.osm).length,
       },
     },
+    classes: CLASSES,
     names,
     nodes: ids.map((id) => [round(nodes.get(id).lat), round(nodes.get(id).lon)]),
     edges,

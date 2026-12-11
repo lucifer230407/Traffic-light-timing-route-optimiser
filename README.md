@@ -5,15 +5,18 @@ Real-time traffic signal synchronization with time-dependent Dijkstra routing. M
 ## Features
 
 - **Every Chandigarh intersection** — The `/dashboard` map is built from OpenStreetMap: 2,367 road junctions and 3,960 road segments on Chandigarh's major roads, with a traffic signal at each of the 424 intersections (64 of them roundabouts). Routes follow the real roads and one-way rules.
-- **Dynamic Signal Sync** — Real-time simulation of live signal states, countdowns, green phase durations, and offsets at every intersection.
-- **Time-Dependent Dijkstra** — Computes the fastest route using each signal's phase at your predicted arrival time, plus two genuinely different alternatives (penalty re-routing; Yen's K-shortest paths is also implemented in the engine).
-- **Manual Signal Override** — Instantly override individual signal colors, modify phase timings, or randomize the entire network.
-- **Live Trajectory Playback** — Animate virtual vehicles along calculated routes with real-time signal detection and stopping behavior.
+- **Realistic signal plans** — Each intersection runs a two-phase plan (main road / cross road) sized to the roads that meet: 120 s cycles where major roads cross, 90 s elsewhere, with more green for the bigger road.
+- **Time-Dependent Dijkstra** — Finds the fastest route for any departure time, using rush-hour slowdowns (IST) and each signal's phase at your predicted arrival, plus two genuinely different alternatives (penalty re-routing; Yen's K-shortest paths is also implemented in the engine).
+- **Signal-aware vs signal-blind** — Every trip is compared with the route a navigator that ignores signal timings would pick, showing the time saved.
+- **Corridor optimizer** — One click retimes the signals along the selected route so the trip meets green at each one.
+- **Manual Signal Override** — Override individual signal colors, change phase timings, green-wave, randomize or reset the whole network.
+- **Live Trajectory Playback** — Replay the trip on a simulation clock; the car stops at every red and arrives exactly when predicted.
+- **Shareable trips** — Start, destination and departure time live in the URL.
 
 ## How It Works
 
 1. **Plot Waypoints** — Select origin and destination using interactive presets or custom map coordinates.
-2. **Sync Signal Phases** — Fetch active green, yellow, and red cycle lengths with arrival time offsets across all 40 intersections.
+2. **Sync Signal Phases** — Use each intersection's green, yellow and red timings and offsets, plus time-of-day congestion, to predict exactly when you'd reach each signal.
 3. **Compute & Navigate** — Calculate minimal-delay routes using dynamic time-dependent costs and track vehicle trajectories live.
 
 ## Tech Stack
@@ -65,8 +68,9 @@ npm run dev          # http://localhost:5173, proxies /api to :3000
 │   │   ├── components/     # Landing page sections
 │   │   ├── dashboard/      # /dashboard: map, route/signal/metrics panels, auth dialog
 │   │   ├── data/           # chandigarh-network.json (generated, committed)
-│   │   ├── engine/         # Road graph, time-dependent Dijkstra, alternatives, signal network
+│   │   ├── engine/         # Road graph, time-dependent Dijkstra, alternatives, signal network, trip playback
 │   │   └── lib/            # API client (JWT session) and minimal router
+│   ├── test/               # Engine tests (node --test)
 │   └── dist/               # Production build (served by CE-2)
 ├── CE-2/                   # Express + MongoDB API; also serves FE/dist
 │   ├── src/
@@ -78,7 +82,7 @@ npm run dev          # http://localhost:5173, proxies /api to :3000
 │   │   ├── app.js
 │   │   └── server.js
 │   └── test/
-├── CE-1/                   # Original vanilla-JS app (superseded by FE, no longer served)
+├── .github/workflows/ci.yml  # Lint, tests and build on every PR
 ├── postman/TraffIQ.postman_collection.json
 └── render.yaml
 ```
@@ -87,11 +91,11 @@ npm run dev          # http://localhost:5173, proxies /api to :3000
 
 Open `/dashboard` (or **Find the fastest route in Chandigarh** on the landing page). It lands on the Chandigarh map with three panels:
 
-- **Route** — Click the map for start and destination (drag the pins to adjust) or pick a landmark preset such as PGIMER → Chandigarh Railway Station. Points snap to the nearest main-road junction. The optimal route and two alternatives are drawn along the real roads with total time, distance, drive time and signal wait. **Start vehicle** replays the trip on a simulation clock (1–30×) and stops at every red; the arrival time matches the router's prediction.
-- **Signals** — Live list of all 424 intersection signals with search (road, sector, junction) and filters (state, manual, roundabout, OSM-mapped). Click a signal on the map or in the list to force red/yellow/green, change its green/yellow/red durations, or return it to auto. Bulk actions: green wave out of Sector 17, randomize, reset all.
+- **Route** — Click the map for start and destination (drag the pins to adjust) or pick a landmark preset such as PGIMER → Chandigarh Railway Station. Points snap to the nearest point on a main road. Choose **Leave now** or a departure time (rush hour is slower). The optimal route and two alternatives are drawn along the real roads with total time, distance, drive time and signal wait, next to what a signal-blind navigator would pick. **Optimize signals for this route** retimes the signals along it; **Share** copies a link to the trip. **Start vehicle** replays the trip on a simulation clock (1–30×) and stops at every red; the arrival time matches the router's prediction.
+- **Signals** — Live list of all 424 intersection signals with search (road, sector, junction) and filters (state, manual, retimed, roundabout, OSM-mapped). Use the search box on the map to jump to a junction, or click one on the map or in the list to force red/yellow/green, change its main-road green/yellow/red, or return it to auto. Bulk actions: green wave out of Sector 17, randomize, reset all.
 - **Metrics** — Network snapshot (green share, red/yellow, manual overrides, tracked vehicles, queued vehicles) and the drive vs. signal-wait breakdown for the selected route.
 
-Any signal change re-plans the current trip. When signed in, changes autosave to your account.
+Any signal change re-plans the current trip. When signed in, changes autosave to your account; only signals that differ from the default plan are saved. On phones the controls open as a bottom sheet.
 
 ## Road network data
 
@@ -101,7 +105,7 @@ Any signal change re-plans the current trip. When signed in, changes autosave to
 cd FE && npm run build:network
 ```
 
-How it's built: major roads inside the Chandigarh boundary (trunk → tertiary, link roads, unclassified) are split at junctions into directed segments, respecting one-way streets and roundabouts, and only the largest strongly connected part is kept, so every point can reach every other. Travel times use urban free-flow speeds by road class. Every place where three or more through-roads meet becomes one intersection with one signal; roundabout rings and dual-carriageway crossings are merged so each physical intersection gets a single controller, and slip-lane merges are ignored. OSM currently maps signals at only part of the city's junctions, so the dashboard marks which signals match an OSM-mapped signal and which were placed by TraffIQ. All signals start on a 30 s green / 5 s yellow / 25 s red cycle with uncoordinated offsets.
+How it's built: major roads inside the Chandigarh boundary (trunk → tertiary, link roads, unclassified) are split at junctions into directed segments, respecting one-way streets and roundabouts, and only the largest strongly connected part is kept, so every point can reach every other. Travel times use urban free-flow speeds by road class, multiplied by a time-of-day congestion profile (morning and evening peaks) in the app. Every place where three or more through-roads meet becomes one intersection with one signal; roundabout rings and dual-carriageway crossings are merged so each physical intersection gets a single controller, and slip-lane merges are ignored. Each intersection's approaches are split into a main-road and a cross-road phase by direction, so the two never have green together. OSM currently maps signals at only part of the city's junctions, so the dashboard marks which signals match an OSM-mapped signal and which were placed by TraffIQ. Default timings are modelled, not measured: 120 s cycles where two major roads meet (and at roundabouts), 90 s elsewhere, 4 s yellow, green split by road importance, and uncoordinated offsets.
 
 Road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
 
@@ -121,9 +125,9 @@ Account records and bcrypt-hashed passwords are stored in MongoDB. Signup and lo
 | PUT | `/api/signals` | Save this account's signal settings |
 | GET | `/api/signals/:id` | Get one saved signal for this account |
 | PATCH | `/api/signals/:id` | Update a signal's position or timing |
-
-Signal IDs are the intersection IDs from the road network (`j` + OSM node ID, e.g. `j1431072917`); a plan holds up to 1,000 signals.
 | DELETE | `/api/signals/:id` | Delete one saved signal for this account |
+
+Signal IDs are the intersection IDs from the road network (`j` + OSM node ID, e.g. `j1429381113`); a plan holds up to 1,000 signals.
 
 Protected endpoints require `Authorization: Bearer <token>`. Request bodies and signal timing values are validated by the API.
 
@@ -131,9 +135,11 @@ Protected endpoints require `Authorization: Bearer <token>`. Request bodies and 
 
 The repository includes a Render Blueprint in `render.yaml`. In Render, create a Blueprint from this existing GitHub repository, provide `MONGODB_URI` from MongoDB Atlas, and deploy. The build installs CE-2, builds `FE/dist`, and Render generates `JWT_SECRET`; the service serves both the React app (including `/dashboard`) and `/api` from the same deployed URL. In MongoDB Atlas, allow the Render service to connect to the cluster (use network access rules appropriate for your deployment).
 
-Import `postman/TraffIQ.postman_collection.json` into Postman, set `baseUrl`, then run **Sign up** (or **Log in** if the test account already exists) to store a JWT. For the individual signal demo, run **Save signal settings**, **Get one signal**, **Update one signal position**, then **Delete one signal**. These protected requests use the collection's `signalId` variable (default `s1`) and only access the signed-in user's saved settings. The browser uses the same-origin `/api` URL; if hosting the frontend separately, build it with `VITE_API_URL=https://your-api.example/api` and set `CLIENT_ORIGIN` on the API service to the exact frontend origin.
+Import `postman/TraffIQ.postman_collection.json` into Postman, set `baseUrl`, then run **Sign up** (or **Log in** if the test account already exists) to store a JWT. For the individual signal demo, run **Save signal settings**, **Get one signal**, **Update one signal position**, then **Delete one signal**. These protected requests use the collection's `signalId` variable (default `j1429381113`, Sukhna Path × Madhya Marg) and only access the signed-in user's saved settings. The browser uses the same-origin `/api` URL; if hosting the frontend separately, build it with `VITE_API_URL=https://your-api.example/api` and set `CLIENT_ORIGIN` on the API service to the exact frontend origin.
 
-Run backend checks with `cd CE-2 && npm test`, and frontend lint/build with `cd FE && npm run lint && npm run build`.
+Run backend checks with `cd CE-2 && npm test`, and frontend checks with `cd FE && npm run lint && npm test && npm run build`. GitHub Actions runs all of them on every pull request.
+
+Map tiles default to the public OpenStreetMap servers, which are fine for development but not for heavy production use. Before a public launch, set `VITE_TILE_URL` to a keyed tile provider (see `FE/.env.example`).
 
 ## Team
 

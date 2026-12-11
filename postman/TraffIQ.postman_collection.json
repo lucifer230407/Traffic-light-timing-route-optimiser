@@ -9,7 +9,7 @@
     { "key": "token", "value": "" },
     { "key": "testEmail", "value": "operator@example.com" },
     { "key": "testPassword", "value": "change-this-password" },
-    { "key": "signalId", "value": "s1" }
+    { "key": "signalId", "value": "j1429381113" }
   ],
   "item": [
     {
@@ -92,7 +92,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"signals\":[{\"id\":\"s1\",\"lat\":30.749,\"lon\":76.77,\"cycle\":[30,5,25,5],\"phaseOffset\":0,\"isManual\":false,\"manualState\":null}]}"
+          "raw": "{\"signals\":[{\"id\":\"j1429381113\",\"lat\":30.729035,\"lon\":76.801379,\"cycle\":[60,4,52,4],\"phaseOffset\":36,\"isManual\":false,\"manualState\":null}]}"
         },
         "url": "{{baseUrl}}/api/signals"
       },

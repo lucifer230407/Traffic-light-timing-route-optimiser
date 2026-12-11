@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "build:network": "node scripts/build-network.mjs"
+    "build:network": "node scripts/build-network.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

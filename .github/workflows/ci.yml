@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    name: CE-2 API tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: CE-2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: CE-2/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  frontend:
+    name: FE lint, tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            FE/package-lock.json
+            CE-2/package-lock.json
+      # CE-2 deps let the FE tests check saved plans against the API's validator.
+      - run: npm ci --prefix CE-2
+      - run: npm ci --prefix FE
+      - run: npm run lint --prefix FE
+      - run: npm test --prefix FE
+      - run: npm run build --prefix FE

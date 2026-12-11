@@ -109,6 +109,14 @@ How it's built: major roads inside the Chandigarh boundary (trunk → tertiary, 
 
 Road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
 
+Photos (Wikimedia Commons, resized):
+- [Dakshin Marg, Chandigarh (6063)](https://commons.wikimedia.org/wiki/File:Dakshin_Marg_-_NH_5_-_Hallomajra_-_Chandigarh_2016-08-05_6063.JPG) and [(6065)](https://commons.wikimedia.org/wiki/File:Dakshin_Marg_-_NH_5_-_Hallomajra_-_Chandigarh_2016-08-05_6065.JPG) by Biswarup Ganguly, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- [Chandigarh road at dusk](https://commons.wikimedia.org/wiki/File:Chandigarhroad.JPG) by Pm.madhav, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- [Traffic light arrows](https://commons.wikimedia.org/wiki/File:Mumbai_traffic_light_-_Flickr_-_askmeaks.jpg) by Abhishek Singh, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)
+- [CTU bus, Chandigarh](https://commons.wikimedia.org/wiki/File:CTUbus2.jpg) by Blessonprakash92, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+The 3D models on the landing page (traffic signal, junction, cars, trees, buildings) are built in code with three.js.
+
 ## Authentication
 
 Account records and bcrypt-hashed passwords are stored in MongoDB. Signup and login (from the dashboard header) return a seven-day JWT; the browser stores the token for authenticated API requests. Each signed-in user has their own MongoDB traffic signal settings.

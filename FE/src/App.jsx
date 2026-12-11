@@ -4,6 +4,9 @@ import Marquee from './components/Marquee.jsx'
 import IdeaSection from './components/IdeaSection.jsx'
 import CapabilitiesSection from './components/CapabilitiesSection.jsx'
 import OptimizerConsole from './components/OptimizerConsole.jsx'
+import IntersectionStory from './components/IntersectionStory.jsx'
+import ChandigarhGallery from './components/ChandigarhGallery.jsx'
+import TripSteps from './components/TripSteps.jsx'
 import Footer from './components/Footer.jsx'
 import { WaveDivider } from './components/Shared.jsx'
 import { useInteractiveEffects, useScrollEffects } from './hooks/usePageEffects.js'
@@ -59,6 +62,9 @@ function Landing() {
       <Hero />
       <Marquee />
       <IdeaSection />
+      <IntersectionStory />
+      <ChandigarhGallery />
+      <TripSteps />
       <WaveDivider />
       <CapabilitiesSection />
       <WaveDivider delay="1.8s" />
